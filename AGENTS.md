@@ -1,0 +1,17 @@
+# AGENTS.md — rules for AI agents working on RoadMap
+
+RoadMap is the class teachers' and tutors' site (manage, plan, monitor a class) of Қостанай Білім-Инновация лицейі.
+It is a companion of Key To Life (repo bberikulu-itbil/key-to-life): the same Supabase project, the same accounts
+(ЖСН + password), the same tables and RLS. Owner: Bagdaulet. Talk to the owner in Kazakh.
+
+## Rules
+- Work on a branch and open a pull request; the owner merges. Never change repo settings, collaborators or secrets.
+- No secrets in the repo: only the public Supabase URL and publishable key (`.env.production`).
+- Real student data (names, ЖСН, photos) never goes into files, tests or issues; use demo names.
+- Database changes (migrations, RPCs) live in the key-to-life repo (`supabase/migrations/`), not here.
+- Quick phone actions stay in Key To Life (conduct notes, leaves, dorm checks); RoadMap links there with `ktl()`.
+
+## Stack and checks
+Vite + React 18 + TypeScript + Tailwind v4, hash router, Key To Life tokens (`src/tokens.css`).
+Before a PR: `npm ci && npm run lint && npm test && npm run build`.
+Deploy: push to `main` → GitHub Actions → GitHub Pages (Settings → Pages → Source: GitHub Actions).
