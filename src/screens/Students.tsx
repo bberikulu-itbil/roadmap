@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { Klass } from '../lib/api'
 import type { ClassData } from '../lib/classData'
-import { CONDUCT_LABEL, absentStreak, dayMonth, hm, isOutNow, ratesByStudent } from '../lib/stats'
+import { absentStreak, dayMonth, hm, isOutNow, ratesByStudent } from '../lib/stats'
+import { kindOf } from '../ktl/lib/conductAreas'
 import { Avatar, Card, Icon } from '../components/ui'
 import { errText, listStaff, openDirect, uploadStudentPhoto, type Student as KtlStudent } from '../ktl/lib/api'
 import { useMe } from '../ktl/App'
@@ -22,7 +23,7 @@ export default function Students({ cls, data, selected, reload }: { cls: Klass; 
   const [filter, setFilter] = useState<Filter>('all')
   const rates = useMemo(() => ratesByStudent(data.att), [data.att])
   const rows = useMemo(() => data.students.map((s) => {
-    const notes = data.notes.filter((n) => n.student_id === s.id)
+    const notes = data.notes.filter((n) => n.student_id === s.id && !n.positive)  // the count is of problem notes
     return { ...s, rate: rates.get(s.id) ?? null, notes: notes.length, streak: absentStreak(data.att, s.id),
       out: data.leaves.some((l) => l.student_id === s.id && isOutNow(l)) }
   }), [data, rates])
@@ -108,7 +109,7 @@ function StudentCard({ s, cls, data, reload }: { s: { id: string; full_name: str
   const notes = data.notes.filter((n) => n.student_id === s.id)
   const leaves = data.leaves.filter((l) => l.student_id === s.id)
   const events = [
-    ...notes.map((n) => ({ at: n.happened_at, text: `Ескертпе: ${CONDUCT_LABEL[n.category] ?? n.category}${n.note ? ` — ${n.note}` : ''}`, tone: 'text-warning' })),
+    ...notes.map((n) => ({ at: n.happened_at, text: `${n.positive ? 'Жақсы' : 'Ескертпе'}: ${kindOf(n.kind)?.label ?? n.kind}${n.note ? ` — ${n.note}` : ''}`, tone: n.positive ? 'text-success' : 'text-warning' })),
     ...leaves.map((l) => ({ at: l.starts_at, text: `Рұқсат: ${l.category || l.reason || 'сыртқа'} · ${hm(l.starts_at)}–${hm(l.ends_at)}${l.status === 'approved' ? '' : l.status === 'rejected' ? ' (бас тартылды)' : ' (күтуде)'}`, tone: 'text-late' })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6)
   return (

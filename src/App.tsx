@@ -10,7 +10,7 @@ import { Ctx } from './ktl/App'
 import Login from './screens/Login'
 import Today from './screens/Today'
 import Students from './screens/Students'
-import Analytics from './screens/Analytics'
+import Discipline from './screens/Discipline'
 // class-management screens moved over from Key To Life
 import AddUser from './ktl/screens/AddUser'
 import Surveys, { SurveyNew, SurveyTry, SurveyView } from './ktl/screens/Surveys'
@@ -60,8 +60,8 @@ function Signed({ userId, path }: { userId: string; path: string }) {
   const [classId, setClassId] = useState(() => localStorage.getItem(CLASS_KEY) ?? '')
   const cls = base.data && (base.data.classes.find((c) => c.id === classId) ?? base.data.classes[0])
   const [seg, arg, arg2] = path.split('?')[0].split('/').filter(Boolean)
-  // «Менің сыныбым» merged into «Оқушылар»; «Араласу картасы» is a view of «Анализдер»
-  const own = !seg || seg === 'students' || seg === 'class' || seg === 'analytics' || seg === 'map'
+  // «Менің сыныбым» merged into «Оқушылар»; «Араласу картасы» is in «Тәртіп → Қарым-қатынас»
+  const own = !seg || seg === 'students' || seg === 'class' || seg === 'discipline' || seg === 'analytics' || seg === 'map'
   const data = useLoad(async () => (cls && own ? loadClass(cls.id) : null), [cls?.id, own])
 
   if (base.error) return <div className="p-6"><ErrorBox text={base.error} retry={base.reload} /></div>
@@ -86,7 +86,8 @@ function Signed({ userId, path }: { userId: string; path: string }) {
     if (data.error) screen = <ErrorBox text={data.error} retry={data.reload} />
     else if (!data.data) screen = <Skeleton />
     else if (!seg) screen = <Today cls={cls} data={data.data} reload={data.reload} />
-    else if (seg === 'analytics' || seg === 'map') screen = <Analytics key={path} cls={cls} data={data.data} view={seg === 'map' ? 'map' : arg} />
+    // «Анализдер», «Тәртіп ескертпелері» and «Рұқсаттар» merged into «Тәртіп»
+    else if (seg === 'discipline' || seg === 'analytics' || seg === 'map') screen = <Discipline key={path} cls={cls} data={data.data} view={seg === 'map' ? 'map' : arg} />
     else screen = <Students cls={cls} data={data.data} selected={seg === 'students' ? arg : undefined} reload={data.reload} />
   }
   else if (seg === 'adduser') screen = <AddUser />
