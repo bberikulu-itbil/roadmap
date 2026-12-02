@@ -9,7 +9,7 @@ import Avatar from '../components/Avatar'
 import { Badge, Button, Card, Empty, ErrorBox, Field, Icon, PageHead, Skeleton, go, inputCls, toast, useLoad } from '../components/ui'
 import { lang, tx } from '../lib/i18n'
 
-/* «Сынып кеңесі» — the class teacher and tutor's closed workspace: notes, meetings, a task board, talks with parents. */
+/* «Ішкі кеңес» (was «Сынып кеңесі») — the class teacher and tutor's closed workspace: notes, meetings, a task board, talks with parents. */
 
 type Tab = 'notes' | 'meeting' | 'board' | 'parents'
 const COLS: [CouncilTask['status'], string][] = [
@@ -57,8 +57,8 @@ export default function Council({ classId }: { classId?: string }) {
     return { ...c, students, staff }
   }, [cls?.id])
 
-  if (classes.loading && !classes.data) return <><PageHead title={tx('Сынып кеңесі')} back /><Skeleton /></>
-  if (!cls) return <><PageHead title={tx('Сынып кеңесі')} back /><Empty icon="lock" title={tx('Сынып бекітілмеген')} text={tx('Сынып жетекшісі немесе тәрбиеші болып белгіленгенде, сыныбыңыз осында шығады.')} /></>
+  if (classes.loading && !classes.data) return <><PageHead title={tx('Ішкі кеңес')} back /><Skeleton /></>
+  if (!cls) return <><PageHead title={tx('Ішкі кеңес')} back /><Empty icon="lock" title={tx('Сынып бекітілмеген')} text={tx('Сынып жетекшісі немесе тәрбиеші болып белгіленгенде, сыныбыңыз осында шығады.')} /></>
   const d = data.data
   const staffName = (id: string | null) => d?.staff.find((s) => s.id === id)?.full_name.split(' ').slice(0, 2).join(' ') ?? '—'
 
@@ -72,7 +72,7 @@ export default function Council({ classId }: { classId?: string }) {
   return (
     <div className="grid gap-4 pb-6">
       <PageHead
-        title={tx('Сынып кеңесі')}
+        title={tx('Ішкі кеңес')}
         back
         right={options.length > 1 ? (
           <select aria-label={tx('Сынып')} value={cls.id} onChange={(e) => go(`/council/${e.target.value}`)} className={`${inputCls} w-auto text-sm h-10`}>
@@ -89,7 +89,7 @@ export default function Council({ classId }: { classId?: string }) {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold leading-tight flex items-center gap-1.5 truncate">
-              {tx('{0} сынып кеңесі', cls.name)}
+              {tx('{0} ішкі кеңесі', cls.name)}
               <span className="text-muted"><Icon n="lock" size={16} /></span>
             </h1>
             <p className="text-xs text-muted truncate">

@@ -8,10 +8,11 @@ export const MENU: MenuItem[] = [
   { path: '/mentor', label: 'Анкета', icon: 'file', group: 'Сынып' },
   { path: '/journal', label: 'Сынып күнтізбесі', short: 'Күнтізбе', icon: 'map', group: 'Жоспарлау' },
   { path: '/resources', label: 'Ресурстар', icon: 'book', group: 'Жоспарлау' },
-  { path: '/council', label: 'Сынып кеңесі', icon: 'council', group: 'Жоспарлау' },
+  { path: '/council', label: 'Ішкі кеңес', icon: 'council', group: 'Жоспарлау' },
   { path: '/conduct', label: 'Тәртіп ескертпелері', short: 'Ескертпе', icon: 'flag', group: 'Бақылау' },
   { path: '/leaves', label: 'Рұқсаттар', icon: 'out', group: 'Бақылау' },
   { path: '/dorm', label: 'Жатақхана', icon: 'home', group: 'Бақылау' },
+  { path: '/map', label: 'Араласу картасы', icon: 'share', group: 'Бақылау' },
 ]
 
 /** Phone: four buttons at the bottom, the rest behind «Тағы». */

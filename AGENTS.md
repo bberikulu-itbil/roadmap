@@ -10,8 +10,9 @@ It is a companion of Key To Life (repo bberikulu-itbil/key-to-life): the same Su
 - Real student data (names, ЖСН, photos) never goes into files, tests or issues; use demo names.
 - Database changes (migrations, RPCs) live in the key-to-life repo (`supabase/migrations/`), not here.
 - `src/ktl/` is a copy of Key To Life's class-management screens and everything they import (from key-to-life
-  `web/src`, 1.28.0); `src/ktl/App.tsx` is a small stand-in that only provides `useMe`. When those screens change
-  in Key To Life, copy the changed files here again. Pages that did not move open in Key To Life via `ktl()`.
+  `web/src`, 1.29.0); `src/ktl/App.tsx` is a small stand-in that only provides `useMe`. When those screens change
+  in Key To Life, copy the changed files here again. `screens/MyClass.tsx` and `screens/Council.tsx` (Ішкі кеңес)
+  were removed from Key To Life: their only copy is here, edit them here. Pages that did not move open in Key To Life via `ktl()`.
 
 ## Stack and checks
 Vite + React 18 + TypeScript + Tailwind v4, hash router, Key To Life tokens (`src/tokens.css`).

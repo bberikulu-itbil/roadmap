@@ -76,3 +76,27 @@ export const CONDUCT_LABEL: Record<string, string> = {
   late: 'Кешігу', skip: 'Сабақ қалдыру', phone: 'Телефон', uniform: 'Мектеп формасы',
   behavior: 'Жүріс-тұрыс', dorm: 'Жатақхана', damage: 'Мүлікке зиян', other: 'Басқа',
 }
+
+/* ---------- Араласу картасы: who gets on with whom, from conflict and good-relations notes ---------- */
+export type Tie = { a: string; b: string; good: number; bad: number }
+/** One tie per pair of class students; a note links its student with everyone in `with_ids`. Pairs with an outsider are left out. */
+export function relationGraph(ids: string[], notes: Conduct[]): { ties: Tie[]; lonely: string[] } {
+  const inClass = new Set(ids)
+  const ties = new Map<string, Tie>()
+  for (const n of notes) {
+    if (!n.relation) continue
+    const people = [n.student_id, ...n.with_ids].filter((x, i, all) => inClass.has(x) && all.indexOf(x) === i)
+    for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
+      // a group note links everyone in it; one pair is stored once whatever the order
+      const [a, b] = [people[i], people[j]].sort()
+      const t = ties.get(a + b) ?? { a, b, good: 0, bad: 0 }
+      if (n.relation === 'friendship') t.good++; else t.bad++
+      ties.set(a + b, t)
+    }
+  }
+  const friends = new Set([...ties.values()].filter((t) => t.good > 0).flatMap((t) => [t.a, t.b]))
+  return { ties: [...ties.values()], lonely: ids.filter((id) => !friends.has(id)) }
+}
+
+/** The school year's first day (1 September) for a date. */
+export const yearStart = (d = new Date()) => new Date(d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1, 8, 1)
