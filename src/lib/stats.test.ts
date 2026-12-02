@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { AttRow, Conduct, Leave } from './api'
-import { absentStreak, attention, dailySeries, initials, isOutNow, rate, relationGraph, weekNotes, yearStart } from './stats'
+import { absentStreak, attention, dailySeries, initials, isOutNow, rate, relationGraph, sociogram, weekNotes, yearStart } from './stats'
 
 const a = (student_id: string, session_date: string, status: AttRow['status']): AttRow => ({ student_id, session_date, status })
 const note = (student_id: string, happened_at: string): Conduct => ({ id: happened_at, student_id, category: 'late', severity: 1, note: '', happened_at, resolved_at: null, relation: null, with_ids: [] })
@@ -41,4 +41,20 @@ assert.equal(g.ties.length, 3)
 assert.deepEqual(g.lonely, ['c', 'd'])
 assert.equal(yearStart(new Date('2026-12-02')).getFullYear(), 2026)
 assert.equal(yearStart(new Date('2027-03-02')).getFullYear(), 2026)
+// sociogram: a,b,c choose each other (one group), d,e a pair, f chosen by no one; c, d, e tie the groups; f rejected by 3
+const Q = [{ type: 'peers', sign: 'pos' as const, scale: true }, { type: 'peers', sign: 'neg' as const }]
+const pick = (...xs: string[]) => xs.map((id) => ({ id, w: 4 }))
+const so = sociogram(['a', 'b', 'c', 'd', 'e', 'f'], Q, [
+  { respondent: 'a', answers: [pick('b', 'c'), pick('f')] }, { respondent: 'b', answers: [pick('a', 'c'), pick('f')] },
+  { respondent: 'c', answers: [pick('a', 'b', 'd'), pick('f')] }, { respondent: 'd', answers: [pick('e'), []] },
+  { respondent: 'e', answers: [pick('d', 'c'), []] }, { respondent: 'f', answers: [pick('a'), []] },
+  { respondent: 'x', answers: [pick('a'), []] }])  // not in the class: ignored
+assert.equal(so.respondents, 6)
+assert.deepEqual(so.clusters.map((c) => c.sort()), [['a', 'b', 'c'], ['d', 'e']])
+assert.deepEqual(so.bridges, ['c'])  // c has two ties into the other group; d and e one each
+assert.deepEqual(so.isolated, ['f'])
+assert.equal(so.nodes.get('f')!.negIn, 3)
+assert.deepEqual(so.signals.map((x) => [x.id, x.kind]), [['f', 'rejected']])
+assert.equal(so.nodes.get('a')!.posIn, 3)
+assert.deepEqual(so.leaders, ['a', 'c'])
 console.log('stats ok')

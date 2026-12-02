@@ -70,5 +70,9 @@ export const relationsSince = (ids: string[], since: string) => ids.length
     .order('happened_at', { ascending: false }).limit(1000)) as Promise<Conduct[]>
   : Promise.resolve([] as Conduct[])
 
+/** Every «Социометрия» survey of the class with its answers (class teacher and tutor only; checked in the database). */
+export type SocioRow = { survey_id: string; title: string; created_at: string; questions: { type: string; q: string; sign?: 'pos' | 'neg'; scale?: boolean }[]; respondent: string | null; answers: unknown[] | null }
+export const sociometry = (classId: string) => ok(supabase.rpc('sociometry', { p_class: classId })) as Promise<SocioRow[]>
+
 export const decideLeave = (id: string, approve: boolean) =>
   ok(supabase.rpc('decide_leave', { p_id: id, p_approve: approve, p_note: null })) as Promise<string>

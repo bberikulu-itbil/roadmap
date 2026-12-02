@@ -4,11 +4,12 @@ import type { ClassData } from '../lib/classData'
 import { CONDUCT_LABEL, dailySeries, dayMonth, ratesByStudent } from '../lib/stats'
 import { Card } from '../components/ui'
 import Relations from './Relations'
+import Sociometry from './Sociometry'
 
-type View = 'attendance' | 'conduct' | 'map'
-const VIEWS: [View, string][] = [['attendance', 'Қатысу'], ['conduct', 'Тәртіп'], ['map', 'Араласу картасы']]
+type View = 'attendance' | 'conduct' | 'socio' | 'map'
+const VIEWS: [View, string][] = [['attendance', 'Қатысу'], ['conduct', 'Тәртіп'], ['socio', 'Социометрия'], ['map', 'Араласу картасы']]
 
-/** «Анализдер»: the class in numbers — attendance, conduct, relations. `view` comes from the address (#/analytics/map). */
+/** «Анализдер»: the class in numbers — attendance, conduct, sociometry, relations. `view` comes from the address (#/analytics/map). */
 export default function Analytics({ cls, data, view }: { cls: Klass; data: ClassData; view?: string }) {
   const [tab, setTab] = useState<View>(VIEWS.some(([k]) => k === view) ? view as View : 'attendance')
   return (
@@ -24,6 +25,7 @@ export default function Analytics({ cls, data, view }: { cls: Klass; data: Class
       </header>
       {tab === 'attendance' && <Attendance data={data} />}
       {tab === 'conduct' && <Conduct data={data} />}
+      {tab === 'socio' && <Sociometry cls={cls} students={data.students} />}
       {tab === 'map' && <Relations cls={cls} />}
     </div>
   )

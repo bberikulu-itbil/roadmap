@@ -100,3 +100,93 @@ export function relationGraph(ids: string[], notes: Conduct[]): { ties: Tie[]; l
 
 /** The school year's first day (1 September) for a date. */
 export const yearStart = (d = new Date()) => new Date(d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1, 8, 1)
+
+/* ---------- Социометрия: who chose whom in a «Сыныптастар» survey ---------- */
+export type PeerQ = { type: string; sign?: 'pos' | 'neg'; scale?: boolean }
+export type PeerReply = { respondent: string; answers: unknown[] }
+export type PeerNode = { id: string; posIn: number; posScore: number; negIn: number; negOut: number; helpIn: number; answered: boolean; cluster: number | null }
+export type Signal = { id: string; kind: 'rejected' | 'quiet' | 'tension'; text: string }
+export type Sociogram = {
+  nodes: Map<string, PeerNode>; pos: Map<string, number>; neg: Set<string>; mutual: [string, string][]
+  leaders: string[]; isolated: string[]; clusters: string[][]; bridges: string[]; signals: Signal[]; respondents: number
+}
+const edge = (a: string, b: string) => `${a}>${b}`
+
+/** Graph of a class from sociometry answers. A positive pick without a scale is «who do you ask for help». */
+export function sociogram(ids: string[], questions: PeerQ[], replies: PeerReply[]): Sociogram {
+  const inClass = new Set(ids)
+  const nodes = new Map(ids.map((id) => [id, { id, posIn: 0, posScore: 0, negIn: 0, negOut: 0, helpIn: 0, answered: false, cluster: null } as PeerNode]))
+  const pos = new Map<string, number>(), neg = new Set<string>(), posFrom = new Map<string, Set<string>>(), negFrom = new Map<string, Set<string>>()
+  for (const r of replies) {
+    const me = nodes.get(r.respondent)
+    if (!me) continue
+    me.answered = true
+    questions.forEach((q, i) => {
+      if (q.type !== 'peers') return
+      for (const p of (r.answers[i] ?? []) as { id: string; w: number }[]) {
+        if (!inClass.has(p.id) || p.id === r.respondent) continue
+        const t = nodes.get(p.id)!
+        if (q.sign === 'neg') {
+          if (!neg.has(edge(r.respondent, p.id))) { me.negOut++; (negFrom.get(p.id) ?? negFrom.set(p.id, new Set()).get(p.id)!).add(r.respondent) }
+          neg.add(edge(r.respondent, p.id))
+        } else {
+          pos.set(edge(r.respondent, p.id), (pos.get(edge(r.respondent, p.id)) ?? 0) + p.w)
+          ;(posFrom.get(p.id) ?? posFrom.set(p.id, new Set()).get(p.id)!).add(r.respondent)
+          t.posScore += p.w
+          if (!q.scale) t.helpIn++
+        }
+      }
+    })
+  }
+  for (const n of nodes.values()) { n.posIn = posFrom.get(n.id)?.size ?? 0; n.negIn = negFrom.get(n.id)?.size ?? 0 }
+
+  // mutual positive pairs → groups (connected parts of the mutual graph)
+  const mutual: [string, string][] = []
+  for (const k of pos.keys()) { const [a, b] = k.split('>'); if (a < b && pos.has(edge(b, a))) mutual.push([a, b]) }
+  const clusters: string[][] = []
+  const seen = new Set<string>()
+  for (const id of ids) {
+    if (seen.has(id) || !mutual.some(([a, b]) => a === id || b === id)) continue
+    const group: string[] = [], stack = [id]
+    seen.add(id)
+    while (stack.length) {
+      const x = stack.pop()!
+      group.push(x)
+      for (const [a, b] of mutual) { const y = a === x ? b : b === x ? a : null; if (y && !seen.has(y)) { seen.add(y); stack.push(y) } }
+    }
+    group.forEach((g) => (nodes.get(g)!.cluster = clusters.length))
+    clusters.push(group)
+  }
+  // a bridge joins two or more groups with at least two positive ties (either way) into groups not its own
+  const bridges = ids.filter((id) => {
+    const own = nodes.get(id)!.cluster, touched = new Set<number>()
+    let cross = 0
+    for (const k of pos.keys()) {
+      const [a, b] = k.split('>'), other = a === id ? b : b === id ? a : null
+      const c = other ? nodes.get(other)!.cluster : null
+      if (c !== null && c !== own) { touched.add(c); cross++ }
+    }
+    if (own !== null) touched.add(own)
+    return touched.size >= 2 && cross >= 2
+  })
+
+  const respondents = [...nodes.values()].filter((n) => n.answered).length
+  const ins = [...nodes.values()].map((n) => n.posIn)
+  const mean = ins.reduce((s, x) => s + x, 0) / Math.max(ins.length, 1)
+  const sd = Math.sqrt(ins.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(ins.length, 1))
+  const leaderAt = Math.max(3, Math.ceil(mean + sd))
+  const leaders = ids.filter((id) => nodes.get(id)!.posIn >= leaderAt).sort((a, b) => nodes.get(b)!.posIn - nodes.get(a)!.posIn)
+  // «no one chose them» only means something once at least half the class has answered
+  const isolated = respondents * 2 >= ids.length ? ids.filter((id) => nodes.get(id)!.posIn === 0) : []
+
+  // signals for a closer look — facts, never labels
+  const signals: Signal[] = []
+  const manyNeg = Math.max(3, Math.ceil(respondents * 0.2))
+  for (const id of ids) {
+    const n = nodes.get(id)!
+    if (n.negIn >= manyNeg) signals.push({ id, kind: 'rejected', text: `${n.negIn} оқушы «бірге жұмыс істеу қиынырақ» деп таңдады` })
+    else if (n.negIn >= 2 && n.negOut === 0 && n.posIn <= 1) signals.push({ id, kind: 'quiet', text: `${n.negIn} оқушы «қиынырақ» деп таңдады, өзі ешкімді теріс таңдамады, жақсы таңдауы аз (${n.posIn})` })
+    if (leaders.includes(id) && n.negIn >= 2) signals.push({ id, kind: 'tension', text: `Көп таңдалады (${n.posIn}), бірақ ${n.negIn} оқушыға қиын` })
+  }
+  return { nodes, pos, neg, mutual, leaders, isolated, clusters, bridges, signals, respondents }
+}

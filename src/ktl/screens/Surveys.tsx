@@ -6,12 +6,21 @@ import { Badge, Button, Card, Chips, Empty, ErrorBox, Field, Icon, PageHead, Ske
 import { tx } from '../lib/i18n'
 import { HOLLAND_INTRO, HollandResults, MI_INTRO, MbtiAnswer, MbtiLangSwitch, MbtiResults, MiResults, useMbtiLang, type MbtiLang } from '../components/Mbti'
 import { MBTI } from '../lib/mbti'
+import { PeersAnswer, PeersResultNote } from '../components/Peers'
+import type { PeerPick } from '../lib/api'
 import { MI } from '../lib/mi'
 import { HOLLAND } from '../lib/holland'
 
 // ready-made tests: one survey question that holds all their items
 const TESTS: Record<string, typeof MBTI | undefined> = { mbti: MBTI, mi: MI, holland: HOLLAND }
 const testOf = (q: { type: string }) => TESTS[q.type]
+/** RoadMap: the ready-made sociometry (who gets on with whom); answers go to «Анализдер → Социометрия». */
+const SOCIOMETRY: Question[] = [
+  { q: 'Жоба жасағанда кіммен бір топта болғың келеді?', type: 'peers', max: 3, sign: 'pos', scale: true },
+  { q: 'Үзілісте кіммен көбірек араласасың?', type: 'peers', max: 3, sign: 'pos', scale: true },
+  { q: 'Қиын жағдайда кімнен көмек сұрайсың?', type: 'peers', max: 2, sign: 'pos' },
+  { q: 'Кіммен бірге жұмыс істеу саған қиынырақ?', type: 'peers', max: 2, sign: 'neg', optional: true },
+]
 const TEMPLATES: { type: 'mbti' | 'mi' | 'holland'; button: string; hint: string; title: string; description: string; q: string; result: string }[] = [
   { type: 'mbti', button: tx('Дайын үлгі: MBTI мінез тесті'), hint: tx('70 сұрақ, қазақша және орысша, балаға түсінікті тілмен'), title: tx('Мінез типі тесті (MBTI)'),
     description: tx('70 қысқа сұрақ, шамамен 15 минут. Дұрыс не бұрыс жауап жоқ.'), q: tx('Мінез типі тесті · 70 сұрақ'),
@@ -113,7 +122,7 @@ function Answer({ s, onDone, tl }: { s: Survey; onDone: () => void; tl: MbtiLang
     // a long test is kept on this phone until it is sent
     let draft: unknown[] | null = null
     try { draft = prev.length ? null : JSON.parse(localStorage.getItem(draftKey) ?? 'null') } catch { /* private mode */ }
-    return s.questions.map((q, i) => prev[i] ?? draft?.[i] ?? (q.type === 'multi' ? [] : q.type === 'text' ? '' : testOf(q) ? Array(testOf(q)!.length).fill(null) : null))
+    return s.questions.map((q, i) => prev[i] ?? draft?.[i] ?? (q.type === 'multi' || q.type === 'peers' ? [] : q.type === 'text' ? '' : testOf(q) ? Array(testOf(q)!.length).fill(null) : null))
   })
   const [busy, setBusy] = useState(false)
   const open = isOpen(s)
@@ -125,7 +134,7 @@ function Answer({ s, onDone, tl }: { s: Survey; onDone: () => void; tl: MbtiLang
       document.getElementById(`mbti-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return toast(tx('{0}-сұраққа жауап беріңіз', k + 1))
     }
-    const miss = s.questions.findIndex((q, i) => (q.type === 'single' ? a[i] === null : q.type === 'multi' ? !(a[i] as number[]).length : q.type === 'text' ? !(a[i] as string).trim() : false))
+    const miss = s.questions.findIndex((q, i) => (q.type === 'single' ? a[i] === null : q.type === 'multi' || (q.type === 'peers' && !q.optional) ? !(a[i] as unknown[]).length : q.type === 'text' ? !(a[i] as string).trim() : false))
     if (miss >= 0) return toast(tx('{0}-сұраққа жауап беріңіз', miss + 1))
     setBusy(true)
     try { await answerSurvey(s.id, a); try { localStorage.removeItem(draftKey) } catch { /* private mode */ } toast(tx('Жауабыңыз қабылданды')); onDone() } catch (e) { toast(errText(e)) } finally { setBusy(false) }
@@ -133,7 +142,7 @@ function Answer({ s, onDone, tl }: { s: Survey; onDone: () => void; tl: MbtiLang
   return (
     <div className="grid gap-3">
       {prev.length > 0 && <p className="text-sm rounded-md bg-success-soft text-success p-3">{tx('Жауап бердіңіз.{0}', open ? tx(' Сауалнама жабылғанша өзгертуге болады.') : '')}</p>}
-      {s.questions.map((q, i) => testOf(q) ? <MbtiAnswer key={i} value={a[i] as (number | null)[]} onChange={(v) => put(i, v)} disabled={!open} lang={tl} items={testOf(q)} intro={q.type === 'mi' ? MI_INTRO : q.type === 'holland' ? HOLLAND_INTRO : undefined} pairs={q.type === 'holland'} /> : (
+      {s.questions.map((q, i) => q.type === 'peers' ? <PeersAnswer key={i} q={q} n={i + 1} classId={s.class_id ?? ''} value={a[i] as PeerPick[]} onChange={(v) => put(i, v)} disabled={!open} /> : testOf(q) ? <MbtiAnswer key={i} value={a[i] as (number | null)[]} onChange={(v) => put(i, v)} disabled={!open} lang={tl} items={testOf(q)} intro={q.type === 'mi' ? MI_INTRO : q.type === 'holland' ? HOLLAND_INTRO : undefined} pairs={q.type === 'holland'} /> : (
         <Card key={i} className="grid gap-2">
           <p className="font-semibold">{i + 1}. {tx(q.q)}</p>
           {q.type === 'text' ? (
@@ -165,7 +174,7 @@ function Results({ s, onChange, canClose }: { s: Survey; onChange: () => void; c
         <div className="flex-1"><p className="text-2xl font-bold tabular-nums">{rows.length}</p><p className="text-xs text-muted">{tx('жауап')}</p></div>
         {canClose && <Button kind="secondary" onClick={toggle}>{isOpen(s) ? tx('Жабу') : tx('Қайта ашу')}</Button>}
       </Card>
-      {r.loading && !r.data ? <Skeleton /> : r.error ? <ErrorBox text={r.error} /> : s.questions.map((q, i) => q.type === 'mbti' ? <MbtiResults key={i} rows={rows} at={i} /> : q.type === 'mi' ? <MiResults key={i} rows={rows} at={i} /> : q.type === 'holland' ? <HollandResults key={i} rows={rows} at={i} /> : (
+      {r.loading && !r.data ? <Skeleton /> : r.error ? <ErrorBox text={r.error} /> : s.questions.map((q, i) => q.type === 'peers' ? <PeersResultNote key={i} q={q} n={i + 1} /> : q.type === 'mbti' ? <MbtiResults key={i} rows={rows} at={i} /> : q.type === 'mi' ? <MiResults key={i} rows={rows} at={i} /> : q.type === 'holland' ? <HollandResults key={i} rows={rows} at={i} /> : (
         <Card key={i} className="grid gap-2">
           <p className="font-semibold">{i + 1}. {tx(q.q)}</p>
           {q.type === 'text' ? (
@@ -206,13 +215,13 @@ export function SurveyNew() {
   const putQ = (i: number, v: Partial<Question>) => setQs(qs.map((q, j) => (j === i ? { ...q, ...v } : q)))
   const save = async () => {
     if (f.title.trim().length < 3) return toast(tx('Атауын жазыңыз'))
-    const questions = qs.map((q) => ({ q: q.q.trim(), type: q.type, ...(q.type === 'text' || testOf(q) ? {} : { options: (q.options ?? []).map((o) => o.trim()).filter(Boolean) }) }))
+    const questions = qs.map((q) => q.type === 'peers' ? q : ({ q: q.q.trim(), type: q.type, ...(q.type === 'text' || testOf(q) ? {} : { options: (q.options ?? []).map((o) => o.trim()).filter(Boolean) }) }))
     if (questions.some((q) => q.q.length < 2 || ((q.type === 'single' || q.type === 'multi') && (q.options?.length ?? 0) < 2))) return toast(tx('Әр сұрақты және кемінде 2 жауап нұсқасын толтырыңыз'))
     const target = f.target || (f.audience === 'class' ? opts.data?.classes[0]?.id : f.audience === 'activity' ? opts.data?.acts[0]?.id : '')
     if ((f.audience === 'class' || f.audience === 'activity') && !target) return toast(tx('Кімге жіберетініңізді таңдаңыз'))
     setBusy(true)
     try {
-      const id = await createSurvey({ title: f.title, description: f.description, audience: f.audience, questions, anonymous: f.anonymous,
+      const id = await createSurvey({ title: f.title, description: f.description, audience: f.audience, questions, anonymous: f.anonymous && !qs.some((q) => q.type === 'peers'),
         class_id: f.audience === 'class' ? target : null, activity_id: f.audience === 'activity' ? target : null,
         closes_at: f.closes ? new Date(`${f.closes}T23:59`).toISOString() : null })
       toast(tx('Сауалнама жіберілді')); go(`/surveys/${id}`)
@@ -222,7 +231,11 @@ export function SurveyNew() {
   return (
     <div className="grid gap-3 pb-8">
       <PageHead title={tx('Жаңа сауалнама')} back />
-      {!qs.some(testOf) && TEMPLATES.map((t) => (
+      {!qs.some((q) => testOf(q) || q.type === 'peers') && (
+        <button type="button" onClick={() => { setF({ ...f, anonymous: false, title: f.title || 'Социометрия: сыныптағы қарым-қатынас', description: f.description || 'Жауаптарыңды тек сынып жетекшісі мен тәрбиеші көреді. Шын жауап бер — бұл сыныпта бәріне жайлы болу үшін керек.' }); setQs(SOCIOMETRY) }}
+          className="rounded-lg bg-gold-soft text-accent p-4 text-left grid gap-1"><span className="font-semibold">Дайын үлгі: Социометрия</span><span className="text-sm">4 сұрақ: кіммен бірге жұмыс істегісі, араласқысы келеді, кімнен көмек сұрайды, кіммен қиын. Нәтижесі «Анализдер → Социометрия» бөлімінде.</span></button>
+      )}
+      {!qs.some((q) => testOf(q) || q.type === 'peers') && TEMPLATES.map((t) => (
         <button key={t.type} type="button" onClick={() => { setF({ ...f, title: f.title || t.title, description: f.description || t.description }); setQs([{ q: t.q, type: t.type }]) }}
           className="rounded-lg bg-accent-soft text-accent p-4 text-left grid gap-1"><span className="font-semibold">{t.button}</span><span className="text-sm">{t.hint}</span></button>
       ))}
@@ -234,11 +247,16 @@ export function SurveyNew() {
         {f.audience === 'activity' && <Field label={tx('Бастама')}>{(id) => <select id={id} value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })} className={inputCls}>{acts.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}</select>}</Field>}
         <div className="grid grid-cols-2 gap-3 items-end">
           <Field label={tx('Соңғы күні')}>{(id) => <input id={id} type="date" value={f.closes} onChange={(e) => setF({ ...f, closes: e.target.value })} className={inputCls} />}</Field>
-          <label className="flex items-center gap-2 min-h-12"><input type="checkbox" checked={f.anonymous} onChange={(e) => setF({ ...f, anonymous: e.target.checked })} className="size-5 accent-[var(--accent)]" />{tx('Анонимді')}</label>
+          <label className="flex items-center gap-2 min-h-12"><input type="checkbox" disabled={qs.some((q) => q.type === 'peers')} checked={f.anonymous && !qs.some((q) => q.type === 'peers')} onChange={(e) => setF({ ...f, anonymous: e.target.checked })} className="size-5 accent-[var(--accent)]" />{tx('Анонимді')}</label>
         </div>
       </Card>
 
-      {qs.map((q, i) => testOf(q) ? (
+      {qs.map((q, i) => q.type === 'peers' ? (
+        <Card key={i} className="flex items-center gap-3">
+          <span className="flex-1"><span className="block font-semibold">{i + 1}. {q.q}</span><span className="block text-sm text-muted">Сыныптастар · {q.max} адамға дейін{q.scale ? ' · 1–5 балл' : ''}{q.optional ? ' · міндетті емес' : ''}</span></span>
+          <button type="button" onClick={() => setQs(qs.length > 1 ? qs.filter((_, j) => j !== i) : [{ q: '', type: 'single', options: ['', ''] }])} aria-label={`${i + 1}-сұрақты өшіру`} className="size-11 grid place-items-center text-muted"><Icon n="x" size={18} /></button>
+        </Card>
+      ) : testOf(q) ? (
         <Card key={i} className="flex items-center gap-3">
           <span className="flex-1"><span className="block font-semibold">{q.q}</span><span className="block text-sm text-muted">{TEMPLATES.find((t) => t.type === q.type)?.result}</span></span>
           <button type="button" onClick={() => setQs([{ q: '', type: 'single', options: ['', ''] }])} aria-label={tx('Тестті алып тастау')} className="size-11 grid place-items-center text-muted"><Icon n="x" size={18} /></button>
@@ -266,7 +284,7 @@ export function SurveyNew() {
           )}
         </Card>
       ))}
-      {qs.length < 30 && !qs.some(testOf) && <Button kind="secondary" onClick={() => setQs([...qs, { q: '', type: 'single', options: ['', ''] }])}>{tx('Сұрақ қосу')}</Button>}
+      {qs.length < 30 && !qs.some((q) => testOf(q) || q.type === 'peers') && <Button kind="secondary" onClick={() => setQs([...qs, { q: '', type: 'single', options: ['', ''] }])}>{tx('Сұрақ қосу')}</Button>}
       <Button block loading={busy} onClick={save}>{tx('Жіберу')}</Button>
     </div>
   )
