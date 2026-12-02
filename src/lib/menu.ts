@@ -1,19 +1,18 @@
-/** The RoadMap menu: own screens plus the class-management screens moved over from Key To Life (src/ktl). */
+/** The RoadMap menu: Тану · Талдау · Басқару · Бағыттау. Pages from Key To Life live in src/ktl. */
 export type MenuItem = { path: string; label: string; icon: string; group: string; short?: string }
 
 export const MENU: MenuItem[] = [
-  { path: '/', label: 'Бүгін', icon: 'today', group: 'Сынып' },
-  { path: '/students', label: 'Оқушылар', icon: 'users', group: 'Сынып' },
-  { path: '/class', label: 'Менің сыныбым', icon: 'class', group: 'Сынып' },
-  { path: '/mentor', label: 'Анкета', icon: 'file', group: 'Сынып' },
-  { path: '/journal', label: 'Сынып күнтізбесі', short: 'Күнтізбе', icon: 'map', group: 'Жоспарлау' },
-  { path: '/resources', label: 'Ресурстар', icon: 'book', group: 'Жоспарлау' },
-  { path: '/council', label: 'Ішкі кеңес', icon: 'council', group: 'Жоспарлау' },
-  { path: '/conduct', label: 'Тәртіп ескертпелері', short: 'Ескертпе', icon: 'flag', group: 'Бақылау' },
-  { path: '/leaves', label: 'Рұқсаттар', icon: 'out', group: 'Бақылау' },
-  { path: '/dorm', label: 'Жатақхана', icon: 'home', group: 'Бақылау' },
-  { path: '/map', label: 'Араласу картасы', icon: 'share', group: 'Бақылау' },
+  { path: '/students', label: 'Оқушылар', icon: 'users', group: 'Тану' },
+  { path: '/surveys', label: 'Сауалнамалар', icon: 'file', group: 'Тану' },
+  { path: '/', label: 'Шолу', icon: 'today', group: 'Талдау' },
+  { path: '/analytics', label: 'Анализдер', icon: 'chart', group: 'Талдау' },
+  { path: '/conduct', label: 'Тәртіп ескертпелері', short: 'Ескертпе', icon: 'flag', group: 'Талдау' },
+  { path: '/leaves', label: 'Рұқсаттар', icon: 'out', group: 'Басқару' },
+  { path: '/council', label: 'Тапсырмалар', icon: 'council', group: 'Басқару' },
+  { path: '/dorm', label: 'Жатақхана', icon: 'home', group: 'Басқару' },
+  { path: '/journal', label: 'Сынып күнтізбесі', short: 'Күнтізбе', icon: 'map', group: 'Бағыттау' },
+  { path: '/resources', label: 'Ресурстар', icon: 'book', group: 'Бағыттау' },
 ]
 
 /** Phone: four buttons at the bottom, the rest behind «Тағы». */
-export const PHONE_TABS = ['/', '/students', '/journal', '/conduct']
+export const PHONE_TABS = ['/', '/students', '/conduct', '/journal']
