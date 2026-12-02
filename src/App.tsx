@@ -17,6 +17,7 @@ import Surveys, { SurveyNew, SurveyTry, SurveyView } from './ktl/screens/Surveys
 import Mentor from './ktl/screens/Mentor'
 import Journal from './ktl/screens/Journal'
 import Resources from './ktl/screens/Resources'
+import Projects from './ktl/screens/Projects'
 import Council from './ktl/screens/Council'
 import Conduct from './ktl/screens/Conduct'
 import Leaves from './ktl/screens/Leaves'
@@ -97,6 +98,7 @@ function Signed({ userId, path }: { userId: string; path: string }) {
   else if (seg === 'surveys') screen = <Surveys />
   else if (seg === 'mentor') screen = <Mentor key={path} studentId={arg} classId={query.get('class') ?? cls.id} />
   else if (seg === 'journal') screen = <Journal key={path} classId={c} />
+  else if (seg === 'projects') screen = <Projects key={c} classId={c} council />
   else if (seg === 'resources') screen = <Resources key={path} classId={c} />
   else if (seg === 'council') screen = <Council key={path} classId={c} only={['meeting', 'board']} title="Тапсырмалар" />
   else if (seg === 'conduct') screen = <Conduct key={path} openNew={query.get('new') === '1'} />
