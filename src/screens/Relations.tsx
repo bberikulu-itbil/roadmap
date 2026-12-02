@@ -76,7 +76,7 @@ export default function Relations({ cls }: { cls: Klass }) {
           </svg>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted px-2">
             <span className="flex items-center gap-2"><span className="w-6 h-1 rounded-full" style={{ background: GOOD }} />Жақсы қарым-қатынас</span>
-            <span className="flex items-center gap-2"><span className="w-6 h-0 border-t-[3px] border-dashed" style={{ borderColor: BAD }} />Конфликт</span>
+            <span className="flex items-center gap-2"><span className="w-6 h-0 border-t-[3px] border-dashed" style={{ borderColor: BAD }} />Конфликт, төбелес</span>
             <span className="flex items-center gap-2"><span className="w-6 h-1 rounded-full" style={{ background: MIXED }} />Екеуі де</span>
             <span className="flex items-center gap-2"><span className="size-3 rounded-full border-2 border-accent bg-surface" />Жақсы байланысы белгіленбеген</span>
           </div>
