@@ -9,6 +9,7 @@ export const MENU: MenuItem[] = [
   { path: '/council', label: 'Тапсырмалар', icon: 'council', group: 'Басқару' },
   { path: '/dorm', label: 'Жатақхана', icon: 'home', group: 'Басқару' },
   { path: '/journal', label: 'Сынып күнтізбесі', short: 'Күнтізбе', icon: 'map', group: 'Бағыттау' },
+  { path: '/projects', label: 'Сынып жобалары', icon: 'target', group: 'Бағыттау' },
   { path: '/resources', label: 'Ресурстар', icon: 'book', group: 'Бағыттау' },
 ]
 
