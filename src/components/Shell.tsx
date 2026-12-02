@@ -27,12 +27,13 @@ export function Shell({ me, path, classes, cls, onClass, onSignOut, children }: 
     <div className="min-h-screen lg:flex">
       <nav aria-label="RoadMap мәзірі" className="hidden lg:flex w-[248px] shrink-0 flex-col gap-1 bg-hero text-[#dfe5f3] px-4 py-6 sticky top-0 h-screen overflow-y-auto">
         <div className="flex items-center gap-2.5 px-2 pb-5 text-white"><Logo /><span className="font-display text-[19px] font-semibold">RoadMap</span></div>
-        {MENU.map((m) => (
-          <a key={m.path} href={`#${m.path}`} aria-current={active(m.path) ? 'page' : undefined}
+        {MENU.map((m, i) => (<div key={m.path} className="contents">
+          {m.group !== MENU[i - 1]?.group && <p className="mt-3 px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[#8b9bc4]">{m.group}</p>}
+          <a href={`#${m.path}`} aria-current={active(m.path) ? 'page' : undefined}
             className={`flex items-center gap-3 min-h-11 px-3 rounded-[10px] text-[15px] ${active(m.path) ? 'bg-white text-accent font-bold' : 'hover:bg-white/10'}`}>
             <Icon n={m.icon} size={19} className={active(m.path) ? 'text-gold' : 'text-[#8b9bc4]'} />{m.label}
           </a>
-        ))}
+        </div>))}
         <div className="mt-auto pt-6 grid gap-2">
           <a href={ktl('/')} className="flex items-center gap-2 text-sm text-[#c9d3ea] px-3 py-2.5 rounded-[10px] border border-[#2c3d6b] hover:bg-white/10">← Key To Life-қа оралу</a>
           <div className="flex items-center gap-2.5 px-2 py-2">
@@ -55,7 +56,7 @@ export function Shell({ me, path, classes, cls, onClass, onSignOut, children }: 
         {MENU.filter((m) => PHONE_TABS.includes(m.path)).map((m) => (
           <a key={m.path} href={`#${m.path}`} aria-current={active(m.path) ? 'page' : undefined}
             className={`h-16 flex flex-col items-center justify-center gap-1 text-[11px] ${active(m.path) ? 'text-accent font-bold' : 'text-muted'}`}>
-            <Icon n={m.icon} size={22} />{m.label}
+            <Icon n={m.icon} size={22} />{m.short ?? m.label}
           </a>
         ))}
         <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="h-16 flex flex-col items-center justify-center gap-1 text-[11px] text-muted"><Icon n="more" size={22} />Тағы</button>

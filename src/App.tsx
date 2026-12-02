@@ -2,14 +2,25 @@ import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { classesFor, errText, getMe, ktl, listClasses, signInWithHandoff, signOut, supabase } from './lib/api'
 import { loadClass } from './lib/classData'
-import { MENU } from './lib/menu'
 import { useLoad } from './lib/useLoad'
 import { Shell } from './components/Shell'
 import { Card, ErrorBox, Skeleton } from './components/ui'
+import { Boundary } from './components/Boundary'
+import { Ctx } from './ktl/App'
 import Login from './screens/Login'
 import Today from './screens/Today'
 import Students from './screens/Students'
-import Soon from './screens/Soon'
+// class-management screens moved over from Key To Life
+import MyClass from './ktl/screens/MyClass'
+import Mentor from './ktl/screens/Mentor'
+import Journal from './ktl/screens/Journal'
+import Resources from './ktl/screens/Resources'
+import Council from './ktl/screens/Council'
+import Conduct from './ktl/screens/Conduct'
+import Leaves from './ktl/screens/Leaves'
+import LeaveForm from './ktl/screens/LeaveForm'
+import Dorm from './ktl/screens/Dorm'
+import ActivityDetail from './ktl/screens/ActivityDetail'
 
 const hashPath = () => window.location.hash.replace(/^#/, '') || '/'
 const CLASS_KEY = 'roadmap-class'
@@ -22,12 +33,15 @@ export default function App() {
   useEffect(() => {
     const onHash = () => setPath(hashPath())
     window.addEventListener('hashchange', onHash)
-    // One-tap entry from Key To Life: #/auth?th=<one-time token>. The token leaves the address bar at once.
-    const m = hashPath().match(/^\/auth\?th=([^&]+)/)
-    if (m) {
-      history.replaceState(null, '', `${location.pathname}${location.search}#/`)
-      setPath('/')
-      signInWithHandoff(decodeURIComponent(m[1])).catch((e) => setHandoffErr(`Key To Life арқылы кіру сәтсіз: ${errText(e)}. Логин-паролмен кіріңіз.`))
+    // One-tap entry from Key To Life: #/auth?th=<one-time token>&next=<path>. The token leaves the address bar at once.
+    const q = hashPath().match(/^\/auth\?(.*)$/)
+    const th = q && new URLSearchParams(q[1]).get('th')
+    if (th) {
+      const next = new URLSearchParams(q[1]).get('next') ?? '/'
+      const to = next.startsWith('/') ? next : '/'
+      history.replaceState(null, '', `${location.pathname}${location.search}#${to}`)
+      setPath(to)
+      signInWithHandoff(th).catch((e) => setHandoffErr(`Key To Life арқылы кіру сәтсіз: ${errText(e)}. Логин-паролмен кіріңіз.`))
     }
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
@@ -43,7 +57,9 @@ function Signed({ userId, path }: { userId: string; path: string }) {
   const base = useLoad(async () => { const [me, all] = await Promise.all([getMe(userId), listClasses()]); return { me, classes: classesFor(me, all) } }, [userId])
   const [classId, setClassId] = useState(() => localStorage.getItem(CLASS_KEY) ?? '')
   const cls = base.data && (base.data.classes.find((c) => c.id === classId) ?? base.data.classes[0])
-  const data = useLoad(async () => (cls ? loadClass(cls.id) : null), [cls?.id])
+  const [seg, arg, arg2] = path.split('?')[0].split('/').filter(Boolean)
+  const own = !seg || seg === 'students'
+  const data = useLoad(async () => (cls && own ? loadClass(cls.id) : null), [cls?.id, own])
 
   if (base.error) return <div className="p-6"><ErrorBox text={base.error} retry={base.reload} /></div>
   if (!base.data) return <div className="p-6"><Skeleton /></div>
@@ -60,15 +76,35 @@ function Signed({ userId, path }: { userId: string; path: string }) {
   )
 
   const pick = (id: string) => { localStorage.setItem(CLASS_KEY, id); setClassId(id); location.hash = '#/' }
-  const [seg, arg] = path.split('?')[0].split('/').filter(Boolean)
+  const query = new URLSearchParams(path.split('?')[1] ?? '')
+  const c = arg ?? cls.id
   let screen
-  if (data.error) screen = <ErrorBox text={data.error} retry={data.reload} />
-  else if (!data.data) screen = <Skeleton />
-  else if (!seg) screen = <Today cls={cls} data={data.data} reload={data.reload} />
-  else if (seg === 'students') screen = <Students cls={cls} data={data.data} selected={arg} />
-  else {
-    const item = MENU.find((m) => m.path === `/${seg}`)
-    screen = item ? <Soon item={item} cls={cls} /> : <ErrorBox text="Бет табылмады" />
+  if (own) {
+    if (data.error) screen = <ErrorBox text={data.error} retry={data.reload} />
+    else if (!data.data) screen = <Skeleton />
+    else if (!seg) screen = <Today cls={cls} data={data.data} reload={data.reload} />
+    else screen = <Students cls={cls} data={data.data} selected={arg} />
   }
-  return <Shell me={me} path={path} classes={classes} cls={cls} onClass={pick} onSignOut={() => signOut()}>{screen}</Shell>
+  else if (seg === 'class') screen = <MyClass key={path} classId={c} />
+  else if (seg === 'mentor') screen = <Mentor key={path} studentId={arg} classId={query.get('class') ?? cls.id} />
+  else if (seg === 'journal') screen = <Journal key={path} classId={c} />
+  else if (seg === 'resources') screen = <Resources key={path} classId={c} />
+  else if (seg === 'council') screen = <Council key={path} classId={c} />
+  else if (seg === 'conduct') screen = <Conduct key={path} openNew={query.get('new') === '1'} />
+  else if (seg === 'leaves') screen = <Leaves />
+  else if (seg === 'leave') screen = <LeaveForm />
+  else if (seg === 'dorm') screen = <Dorm key={path} sub={arg} arg={arg2} />
+  else if (seg === 'a' && arg && !arg2 && arg !== 'new') screen = <ActivityDetail key={path} id={arg} />
+  else screen = (
+    // a Key To Life page that did not move (chats, activities, profile…): open it there
+    <Card className="p-6 grid gap-3 max-w-[520px]">
+      <p className="font-semibold">Бұл бет Key To Life-та қалды.</p>
+      <a href={ktl(path)} className="justify-self-start h-11 px-4 rounded-[12px] bg-accent text-on-accent font-semibold grid place-items-center">Key To Life-та ашу ↗</a>
+    </Card>
+  )
+  return (
+    <Ctx.Provider value={{ me, refreshBadge: () => {} }}>
+      <Shell me={me} path={path} classes={classes} cls={cls} onClass={pick} onSignOut={() => signOut()}><Boundary key={path}>{screen}</Boundary></Shell>
+    </Ctx.Provider>
+  )
 }

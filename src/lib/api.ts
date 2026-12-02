@@ -1,7 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
+import { supabase, type Me } from '../ktl/lib/api'
 
-/* Same Supabase project as Key To Life: one account, the same tables, the same row rules (RLS). */
-export const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_KEY)
+/* Same Supabase project as Key To Life: one account, the same tables, the same row rules (RLS). One client for both. */
+export { supabase }
 
 /** Key To Life, for actions that stay there (quick, phone-first): conduct notes, leaves, dorm checks. */
 export const KTL_URL = (import.meta.env.VITE_KTL_URL as string | undefined) ?? 'https://app.qostbil.edu.kz/'
@@ -9,7 +9,7 @@ export const ktl = (path: string) => `${KTL_URL.replace(/\/$/, '')}/#${path}`
 
 export type Role = 'student' | 'teacher' | 'class_teacher' | 'deputy' | 'admin'
 export type Mark = 'present' | 'late' | 'excused' | 'absent'
-export type Me = { id: string; full_name: string; role: Role; photo: string | null; school_id: string }
+export type { Me }
 export type Klass = { id: string; name: string; grade: number; teacher_id: string | null; tutor_id: string | null }
 export type Student = { id: string; full_name: string; photo: string | null; parliament: boolean }
 export type AttRow = { student_id: string; session_date: string; status: Mark }
@@ -36,8 +36,7 @@ export const signOut = () => supabase.auth.signOut()
 /** One-tap entry from Key To Life: a one-time sign-in token made for this user, so RoadMap gets a session of its own. */
 export const signInWithHandoff = (tokenHash: string) => ok(supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' }))
 
-export const getMe = (id: string) =>
-  ok(supabase.from('profiles').select('id, full_name, role, photo, school_id').eq('id', id).single()) as Promise<Me>
+export { getMe } from '../ktl/lib/api'
 
 export const listClasses = () =>
   ok(supabase.from('classes').select('id, name, grade, teacher_id, tutor_id').order('grade').order('name')) as Promise<Klass[]>
