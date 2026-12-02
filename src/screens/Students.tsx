@@ -3,10 +3,21 @@ import type { Klass } from '../lib/api'
 import type { ClassData } from '../lib/classData'
 import { CONDUCT_LABEL, absentStreak, dayMonth, hm, isOutNow, ratesByStudent } from '../lib/stats'
 import { Avatar, Card, Icon } from '../components/ui'
+import { errText, listStaff, openDirect, uploadStudentPhoto, type Student as KtlStudent } from '../ktl/lib/api'
+import { useMe } from '../ktl/App'
+import { Sheet, toast, useLoad } from '../ktl/components/ui'
+import { ResetPassword } from '../ktl/components/Credentials'
+import { ClassStaff, EditStudent, RemoveStudent } from '../ktl/screens/MyClass'
+import { CouncilFor } from '../ktl/screens/Council'
+import { ktl } from '../lib/api'
 
 type Filter = 'all' | 'look' | 'out'
 
-export default function Students({ cls, data, selected }: { cls: Klass; data: ClassData; selected?: string }) {
+/** «Оқушылар»: the class list, a student's card, and managing the class (merged with «Менің сыныбым»). */
+export default function Students({ cls, data, selected, reload }: { cls: Klass; data: ClassData; selected?: string; reload: () => void }) {
+  const { me } = useMe()
+  const deputy = me.role === 'deputy' || me.role === 'admin'
+  const [staffOpen, setStaffOpen] = useState(false)
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const rates = useMemo(() => ratesByStudent(data.att), [data.att])
@@ -33,7 +44,8 @@ export default function Students({ cls, data, selected }: { cls: Klass; data: Cl
           <Icon n="search" size={18} />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Оқушыны іздеу" aria-label="Оқушыны іздеу" className="flex-1 bg-transparent outline-none text-fg" />
         </label>
-        <a href={`#/class/${cls.id}`} className="h-11 px-4 rounded-[12px] bg-accent text-on-accent font-semibold grid place-items-center">+ Оқушы қосу</a>
+        {deputy && <button type="button" onClick={() => setStaffOpen(true)} className="h-11 px-4 rounded-[12px] border border-line bg-surface font-semibold">Мұғалімдер</button>}
+        {(deputy || cls.teacher_id === me.id) && <a href="#/adduser" className="h-11 px-4 rounded-[12px] bg-accent text-on-accent font-semibold grid place-items-center">+ Оқушы қосу</a>}
       </header>
       <div className="flex flex-wrap gap-2">{chip('all', 'Барлығы', rows.length)}{chip('look', 'Назар аудар', rows.filter(look).length)}{chip('out', 'Сыртта', rows.filter((r) => r.out).length)}</div>
 
@@ -61,15 +73,38 @@ export default function Students({ cls, data, selected }: { cls: Klass; data: Cl
           </table>
         </Card>
 
-        {open ? <StudentCard s={open} data={data} /> : (
+        {open ? <StudentCard key={open.id} s={open} cls={cls} data={data} reload={reload} /> : (
           <Card className="p-6 text-center text-muted hidden xl:block">Карточкасын ашу үшін оқушыны таңдаңыз</Card>
         )}
       </div>
+      {staffOpen && <StaffSheet cls={cls} onClose={() => setStaffOpen(false)} />}
     </div>
   )
 }
 
-function StudentCard({ s, data }: { s: { id: string; full_name: string; photo: string | null; parliament: boolean; rate: number | null; notes: number }; data: ClassData }) {
+/** Deputies: who teaches and who is the tutor of this class. */
+function StaffSheet({ cls, onClose }: { cls: Klass; onClose: () => void }) {
+  const staff = useLoad(listStaff, [])
+  return (
+    <Sheet title={`${cls.name} сыныбының мұғалімдері`} onClose={onClose}>
+      {staff.data ? <ClassStaff classId={cls.id} teacher={cls.teacher_id} tutor={cls.tutor_id} staff={staff.data} onDone={() => { onClose(); location.reload() }} /> : <p className="text-muted">Жүктелуде…</p>}
+    </Sheet>
+  )
+}
+
+type CardTab = 'overview' | 'notes' | 'parents' | 'manage'
+const CARD_TABS: [CardTab, string][] = [['overview', 'Шолу'], ['notes', 'Жазбалар'], ['parents', 'Ата-ана'], ['manage', 'Басқару']]
+
+function StudentCard({ s, cls, data, reload }: { s: { id: string; full_name: string; photo: string | null; parliament: boolean; rate: number | null; notes: number }; cls: Klass; data: ClassData; reload: () => void }) {
+  const { me } = useMe()
+  const deputy = me.role === 'deputy' || me.role === 'admin'
+  const mine = deputy || cls.teacher_id === me.id || cls.tutor_id === me.id
+  const [tab, setTab] = useState<CardTab>('overview')
+  const [uploading, setUploading] = useState(false)
+  const upload = async (f: File) => {
+    setUploading(true)
+    try { await uploadStudentPhoto(s.id, f); toast('Сурет сақталды'); reload() } catch (e) { toast(errText(e)) } finally { setUploading(false) }
+  }
   const notes = data.notes.filter((n) => n.student_id === s.id)
   const leaves = data.leaves.filter((l) => l.student_id === s.id)
   const events = [
@@ -83,7 +118,30 @@ function StudentCard({ s, data }: { s: { id: string; full_name: string; photo: s
         <div className="min-w-0"><p className="font-display text-lg font-semibold truncate">{s.full_name}</p><p className="text-sm text-[#c9d3ea]">{s.parliament ? 'Мектеп парламенті' : 'Оқушы'}</p></div>
         <a href="#/students" aria-label="Жабу" className="ml-auto size-11 grid place-items-center rounded-[10px] hover:bg-white/10 text-xl">×</a>
       </div>
-      <div className="p-5 grid gap-4">
+      <div role="tablist" aria-label="Карточка бөлімдері" className="flex gap-1 px-3 pt-2 border-b border-line overflow-x-auto">
+        {CARD_TABS.filter(([k]) => k !== 'manage' || mine).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`h-11 px-3 text-sm whitespace-nowrap border-b-2 ${tab === k ? 'border-gold font-bold text-accent' : 'border-transparent text-muted'}`}>{l}</button>
+        ))}
+        <a href={`#/mentor/${s.id}`} className="h-11 px-3 text-sm whitespace-nowrap grid place-items-center text-muted">Анкета →</a>
+      </div>
+      {tab === 'notes' && <div className="p-4"><CouncilFor classId={cls.id} student={s.id} tab="notes" /></div>}
+      {tab === 'parents' && <div className="p-4"><CouncilFor classId={cls.id} student={s.id} tab="parents" /></div>}
+      {tab === 'manage' && (
+        <div className="p-5 grid gap-3">
+          <label className="h-11 rounded-[12px] border border-line grid place-items-center font-semibold text-sm cursor-pointer">
+            {uploading ? 'Жүктелуде…' : s.photo ? 'Суретті ауыстыру' : 'Сурет қосу'}
+            <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f) }} />
+          </label>
+          {/* EditStudent and RemoveStudent read only id and full_name */}
+          <EditStudent s={s as unknown as KtlStudent} onSaved={() => reload()} />
+          {(deputy || cls.teacher_id === me.id) && <ResetPassword userId={s.id} />}
+          <button type="button" onClick={async () => { try { location.href = ktl(`/c/${await openDirect(s.id)}`) } catch (e) { toast(errText(e)) } }}
+            className="h-11 rounded-[12px] bg-accent text-on-accent font-semibold">Жеке хат жазу ↗</button>
+          {me.role === 'admin' && <RemoveStudent s={s as unknown as KtlStudent} onDone={() => { location.hash = '#/students'; reload() }} />}
+        </div>
+      )}
+      {tab === 'overview' && <div className="p-5 grid gap-4">
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-[12px] bg-surface-2 p-3"><p className="text-xs text-muted">Қатысу, 4 апта</p><p className="text-xl font-bold tabular">{s.rate === null ? '—' : `${s.rate}%`}</p></div>
           <div className="rounded-[12px] bg-warning-soft p-3"><p className="text-xs text-warning">Ескертпе, 30 күн</p><p className="text-xl font-bold tabular">{s.notes}</p></div>
@@ -93,11 +151,10 @@ function StudentCard({ s, data }: { s: { id: string; full_name: string; photo: s
           {events.length === 0 && <p className="text-sm text-muted">Соңғы 30 күнде ескертпе мен рұқсат болмады.</p>}
           {events.map((e, i) => <p key={i} className="text-sm flex gap-2.5"><span className="text-muted w-20 shrink-0">{dayMonth(e.at)}</span><span className={e.tone}>●</span><span>{e.text}</span></p>)}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <a href={`#/mentor/${s.id}`} className="h-11 rounded-[12px] border border-line grid place-items-center font-semibold text-sm">Анкета</a>
+        <div className="grid gap-2">
           <a href="#/conduct?new=1" className="h-11 rounded-[12px] border border-line grid place-items-center font-semibold text-sm">Ескертпе жазу</a>
         </div>
-      </div>
+      </div>}
     </Card>
   )
 }

@@ -43,22 +43,23 @@ const TAGS: [string, string, string][] = [
 ]
 const tagOf = (k: string) => TAGS.find((t) => t[0] === k)
 
-export default function Council({ classId }: { classId?: string }) {
+/** RoadMap: `only` limits the tabs (the «Тапсырмалар» page shows the meeting and the task board). */
+export default function Council({ classId, only, title }: { classId?: string; only?: Tab[]; title?: string }) {
   const { me } = useMe()
   const deputy = me.role === 'deputy' || me.role === 'admin'
   const classes = useLoad(listClasses, [])
   const mine = (classes.data ?? []).filter((c) => c.teacher_id === me.id || c.tutor_id === me.id)
   const options = deputy ? classes.data ?? [] : mine
   const cls = options.find((c) => c.id === classId) ?? mine[0] ?? options[0]
-  const [tab, setTab] = useState<Tab>('notes')
+  const [tab, setTab] = useState<Tab>(only?.[0] ?? 'notes')
   const data = useLoad(async () => {
     if (!cls) return null
     const [c, students, staff] = await Promise.all([listCouncil(cls.id), classStudents(cls.id), listStaff()])
     return { ...c, students, staff }
   }, [cls?.id])
 
-  if (classes.loading && !classes.data) return <><PageHead title={tx('Ішкі кеңес')} back /><Skeleton /></>
-  if (!cls) return <><PageHead title={tx('Ішкі кеңес')} back /><Empty icon="lock" title={tx('Сынып бекітілмеген')} text={tx('Сынып жетекшісі немесе тәрбиеші болып белгіленгенде, сыныбыңыз осында шығады.')} /></>
+  if (classes.loading && !classes.data) return <><PageHead title={title ?? tx('Ішкі кеңес')} back /><Skeleton /></>
+  if (!cls) return <><PageHead title={title ?? tx('Ішкі кеңес')} back /><Empty icon="lock" title={tx('Сынып бекітілмеген')} text={tx('Сынып жетекшісі немесе тәрбиеші болып белгіленгенде, сыныбыңыз осында шығады.')} /></>
   const d = data.data
   const staffName = (id: string | null) => d?.staff.find((s) => s.id === id)?.full_name.split(' ').slice(0, 2).join(' ') ?? '—'
 
@@ -72,7 +73,7 @@ export default function Council({ classId }: { classId?: string }) {
   return (
     <div className="grid gap-4 pb-6">
       <PageHead
-        title={tx('Ішкі кеңес')}
+        title={title ?? tx('Ішкі кеңес')}
         back
         right={options.length > 1 ? (
           <select aria-label={tx('Сынып')} value={cls.id} onChange={(e) => go(`/council/${e.target.value}`)} className={`${inputCls} w-auto text-sm h-10`}>
@@ -89,7 +90,7 @@ export default function Council({ classId }: { classId?: string }) {
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="text-lg font-bold leading-tight flex items-center gap-1.5 truncate">
-              {tx('{0} ішкі кеңесі', cls.name)}
+              {only && title ? `${cls.name} · ${title}` : tx('{0} ішкі кеңесі', cls.name)}
               <span className="text-muted"><Icon n="lock" size={16} /></span>
             </h1>
             <p className="text-xs text-muted truncate">
@@ -99,7 +100,7 @@ export default function Council({ classId }: { classId?: string }) {
         </div>
 
         {/* 4 Summary Metric Tiles */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-line">
+        {!only && <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-line">
           <button
             type="button"
             onClick={() => setTab('notes')}
@@ -159,7 +160,7 @@ export default function Council({ classId }: { classId?: string }) {
             <p className="text-xl font-bold mt-1 tabular-nums">{contactsCount}</p>
             <p className="text-[11px] text-muted truncate">{tx('сөйлесу жазбасы')}</p>
           </button>
-        </div>
+        </div>}
       </Card>
 
       {/* Modern Tabs Navigation */}
@@ -169,7 +170,7 @@ export default function Council({ classId }: { classId?: string }) {
           ['meeting', tx('Жиналыс'), nextMeeting ? 1 : 0, false],
           ['board', tx('Тапсырмалар'), activeTasks.length, lateTasks.length > 0],
           ['parents', tx('Ата-аналар'), contactsCount, false],
-        ] as const).map(([id, label, count, alert]) => {
+        ] as const).filter(([id]) => !only || only.includes(id)).map(([id, label, count, alert]) => {
           const active = tab === id
           return (
             <button
@@ -246,7 +247,7 @@ function Notes({
 }) {
   const { me } = useMe()
   const [body, setBody] = useState('')
-  const [tagged, setTagged] = useState<Student[]>([])
+  const [tagged, setTagged] = useState<Student[]>(students.length === 1 ? students : [])  // RoadMap card: the one student is tagged
   const [tags, setTags] = useState<string[]>([])
   const [urgent, setUrgent] = useState(false)
   const [file, setFile] = useState<File | null>(null)
@@ -283,7 +284,7 @@ function Notes({
       const photo = file ? await uploadPhoto(me.id, file) : null
       await addCouncilNote(classId, body.trim(), tagged.filter((s) => body.includes(`@${short(s)}`)).map((s) => s.id), { tags, urgent, photo })
       setBody('')
-      setTagged([])
+      setTagged(students.length === 1 ? students : [])
       setTags([])
       setUrgent(false)
       onFileChange(null)
@@ -1189,7 +1190,7 @@ function Parents({
   staffName: (id: string | null) => string
   reload: () => void
 }) {
-  const [f, setF] = useState({ student: '', date: today(), channel: 'phone' as ParentContact['channel'], summary: '' })
+  const [f, setF] = useState({ student: students.length === 1 ? students[0].id : '', date: today(), channel: 'phone' as ParentContact['channel'], summary: '' })
   const [who, setWho] = useState('')
   const [busy, setBusy] = useState(false)
   const name = useMemo(() => new Map(students.map((s) => [s.id, s.full_name])), [students])
@@ -1361,4 +1362,20 @@ function Parents({
       )}
     </div>
   )
+}
+
+/** RoadMap student card: one student's inner-council notes or parent contacts. */
+export function CouncilFor({ classId, student, tab }: { classId: string; student: string; tab: 'notes' | 'parents' }) {
+  const data = useLoad(async () => {
+    const [c, students, staff] = await Promise.all([listCouncil(classId), classStudents(classId), listStaff()])
+    return { ...c, students, staff }
+  }, [classId])
+  if (data.error) return <ErrorBox text={data.error} retry={data.reload} />
+  if (!data.data) return <Skeleton rows={3} />
+  const d = data.data
+  const staffName = (id: string | null) => d.staff.find((s) => s.id === id)?.full_name.split(' ').slice(0, 2).join(' ') ?? '—'
+  const one = d.students.filter((s) => s.id === student)
+  return tab === 'notes'
+    ? <Notes classId={classId} notes={d.notes.filter((n) => n.student_ids.includes(student))} students={one} staffName={staffName} reload={data.reload} />
+    : <Parents classId={classId} contacts={d.contacts.filter((c) => c.student_id === student)} students={one} staffName={staffName} reload={data.reload} />
 }

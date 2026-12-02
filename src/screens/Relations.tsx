@@ -9,7 +9,7 @@ const GOOD = '#13733a', BAD = '#c81e1e', MIXED = '#c2410c'
 const tone = (t: Tie) => (t.good && t.bad ? MIXED : t.good ? GOOD : BAD)
 const short = (name: string) => name.split(/\s+/)[1] ?? name   // «Тегі Аты» → Аты
 
-/** «Араласу картасы»: the class on a circle, a line for every pair a conflict or good-relations note connects. */
+/** «Араласу картасы» (a view of «Анализдер»): the class on a circle, a line for every pair a conflict or good-relations note connects. */
 export default function Relations({ cls }: { cls: Klass }) {
   const [period, setPeriod] = useState<Period>('year')
   const [pick, setPick] = useState<string | null>(null)
@@ -38,10 +38,7 @@ export default function Relations({ cls }: { cls: Klass }) {
   return (
     <div className="grid gap-5">
       <header className="flex flex-wrap items-center gap-3">
-        <div className="grid gap-1 mr-auto">
-          <h1 className="text-[28px] leading-[34px] font-semibold">Араласу картасы</h1>
-          <p className="text-sm text-muted">Тәртіп ескертпелеріндегі «Конфликт» пен «Жақсы қарым-қатынас» жазбаларынан салынады.</p>
-        </div>
+        <p className="text-sm text-muted mr-auto">Тәртіп ескертпелеріндегі «Конфликт, төбелес» пен «Жақсы қарым-қатынас» жазбаларынан салынады.</p>
         <div role="group" aria-label="Кезең" className="flex gap-1 p-1 rounded-[12px] bg-line/60">
           {([['year', 'Оқу жылы'], ['month', '30 күн']] as [Period, string][]).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={period === k} onClick={() => setPeriod(k)}

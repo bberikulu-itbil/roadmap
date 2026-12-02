@@ -10,9 +10,10 @@ import { Ctx } from './ktl/App'
 import Login from './screens/Login'
 import Today from './screens/Today'
 import Students from './screens/Students'
-import Relations from './screens/Relations'
+import Analytics from './screens/Analytics'
 // class-management screens moved over from Key To Life
-import MyClass from './ktl/screens/MyClass'
+import AddUser from './ktl/screens/AddUser'
+import Surveys, { SurveyNew, SurveyTry, SurveyView } from './ktl/screens/Surveys'
 import Mentor from './ktl/screens/Mentor'
 import Journal from './ktl/screens/Journal'
 import Resources from './ktl/screens/Resources'
@@ -59,7 +60,8 @@ function Signed({ userId, path }: { userId: string; path: string }) {
   const [classId, setClassId] = useState(() => localStorage.getItem(CLASS_KEY) ?? '')
   const cls = base.data && (base.data.classes.find((c) => c.id === classId) ?? base.data.classes[0])
   const [seg, arg, arg2] = path.split('?')[0].split('/').filter(Boolean)
-  const own = !seg || seg === 'students'
+  // «Менің сыныбым» merged into «Оқушылар»; «Араласу картасы» is a view of «Анализдер»
+  const own = !seg || seg === 'students' || seg === 'class' || seg === 'analytics' || seg === 'map'
   const data = useLoad(async () => (cls && own ? loadClass(cls.id) : null), [cls?.id, own])
 
   if (base.error) return <div className="p-6"><ErrorBox text={base.error} retry={base.reload} /></div>
@@ -84,14 +86,18 @@ function Signed({ userId, path }: { userId: string; path: string }) {
     if (data.error) screen = <ErrorBox text={data.error} retry={data.reload} />
     else if (!data.data) screen = <Skeleton />
     else if (!seg) screen = <Today cls={cls} data={data.data} reload={data.reload} />
-    else screen = <Students cls={cls} data={data.data} selected={arg} />
+    else if (seg === 'analytics' || seg === 'map') screen = <Analytics key={path} cls={cls} data={data.data} view={seg === 'map' ? 'map' : arg} />
+    else screen = <Students cls={cls} data={data.data} selected={seg === 'students' ? arg : undefined} reload={data.reload} />
   }
-  else if (seg === 'map') screen = <Relations key={cls.id} cls={cls} />
-  else if (seg === 'class') screen = <MyClass key={path} classId={c} />
+  else if (seg === 'adduser') screen = <AddUser />
+  else if (seg === 'surveys' && arg === 'new') screen = <SurveyNew />
+  else if (seg === 'surveys' && arg?.startsWith('try-')) screen = <SurveyTry type={arg.slice(4)} />
+  else if (seg === 'surveys' && arg) screen = <SurveyView key={arg} id={arg} />
+  else if (seg === 'surveys') screen = <Surveys />
   else if (seg === 'mentor') screen = <Mentor key={path} studentId={arg} classId={query.get('class') ?? cls.id} />
   else if (seg === 'journal') screen = <Journal key={path} classId={c} />
   else if (seg === 'resources') screen = <Resources key={path} classId={c} />
-  else if (seg === 'council') screen = <Council key={path} classId={c} />
+  else if (seg === 'council') screen = <Council key={path} classId={c} only={['meeting', 'board']} title="Тапсырмалар" />
   else if (seg === 'conduct') screen = <Conduct key={path} openNew={query.get('new') === '1'} />
   else if (seg === 'leaves') screen = <Leaves />
   else if (seg === 'leave') screen = <LeaveForm />

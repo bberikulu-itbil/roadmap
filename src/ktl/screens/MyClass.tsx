@@ -231,7 +231,7 @@ function ClassPage({ classId, tabs }: { classId?: string; tabs: ReactNode }) {
 }
 
 /** The class teacher, the tutor or a deputy fix a student's name. Interests are managed in the dossier trajectory card. */
-function EditStudent({ s, onSaved }: { s: Student; onSaved: (v: { full_name: string }) => void }) {
+export function EditStudent({ s, onSaved }: { s: Student; onSaved: (v: { full_name: string }) => void }) {
   const [editing, setEditing] = useState(false)
   const [f, setF] = useState({ full_name: s.full_name })
   const [busy, setBusy] = useState(false)
@@ -253,7 +253,7 @@ function EditStudent({ s, onSaved }: { s: Student; onSaved: (v: { full_name: str
 }
 
 /** Admin: removes a student from the school. The account is blocked; marks and messages stay in history. */
-function RemoveStudent({ s, onDone }: { s: Student; onDone: () => void }) {
+export function RemoveStudent({ s, onDone }: { s: Student; onDone: () => void }) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   if (!asking) return <Button kind="ghost" onClick={() => setAsking(true)}><span className="text-danger">{tx('Оқушыны өшіру')}</span></Button>
@@ -271,7 +271,7 @@ function RemoveStudent({ s, onDone }: { s: Student; onDone: () => void }) {
 
 type Staff = { id: string; full_name: string; title: string | null }
 /** Admin / deputy: who leads the class, who is its tutor, and the teachers' own names and titles. */
-function ClassStaff({ classId, teacher, tutor, staff, onDone }: { classId: string; teacher: string | null; tutor: string | null; staff: Staff[]; onDone: () => void }) {
+export function ClassStaff({ classId, teacher, tutor, staff, onDone }: { classId: string; teacher: string | null; tutor: string | null; staff: Staff[]; onDone: () => void }) {
   const [f, setF] = useState({ teacher: teacher ?? '', tutor: tutor ?? '' })
   const [busy, setBusy] = useState(false)
   const save = async () => {
