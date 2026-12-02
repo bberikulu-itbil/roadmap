@@ -114,7 +114,7 @@ function ClassPage({ classId, tabs }: { classId?: string; tabs: ReactNode }) {
           [`#/journal/${cls.id}`, 'calendar', tx('Сынып күнтізбесі'), tx('Оқиғалар, сынып қоры, фото'), mineOrDeputy],
           ['#/leaves', 'clock', tx('Рұқсаттар'), pending.length ? tx('{0} сұрау шешім күтуде', pending.length) : tx('Сұраулар, кім сыртта, қатысу'), true],
           [`#/mentor?class=${cls.id}`, 'file', tx('Анкета'), tx('Оқушы анкетасы, мақсат-жоспарлары, тесттер'), mineOrDeputy],
-          [`#/council/${cls.id}`, 'lock', tx('Сынып кеңесі'), tx('Жазбалар, жиналыс, тапсырмалар, ата-аналар'), mineOrDeputy],
+          [`#/council/${cls.id}`, 'lock', tx('Ішкі кеңес'), tx('Жазбалар, жиналыс, тапсырмалар, ата-аналар'), mineOrDeputy],
         ] as const).filter((r) => r[4]).map(([href, icon, label, sub]) => (
           <li key={href}><a href={href} className="flex items-center gap-3 px-4 min-h-16 py-2">
             <span className="size-10 shrink-0 rounded-md bg-accent-soft text-accent grid place-items-center"><Icon n={icon} size={20} /></span>

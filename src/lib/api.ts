@@ -14,7 +14,8 @@ export type Klass = { id: string; name: string; grade: number; teacher_id: strin
 export type Student = { id: string; full_name: string; photo: string | null; parliament: boolean }
 export type AttRow = { student_id: string; session_date: string; status: Mark }
 export type Leave = { id: string; student_id: string; kind: string; starts_at: string; ends_at: string; category: string; reason: string; status: string; created_at: string }
-export type Conduct = { id: string; student_id: string; category: string; severity: number; note: string; happened_at: string; resolved_at: string | null }
+export type Relation = 'conflict' | 'friendship'
+export type Conduct = { id: string; student_id: string; category: string; severity: number; note: string; happened_at: string; resolved_at: string | null; relation: Relation | null; with_ids: string[] }
 
 export function errText(e: unknown): string {
   const m = (e as { message?: string })?.message ?? String(e)
@@ -57,8 +58,16 @@ export const leavesSince = (ids: string[], since: string) => ids.length
   ? ok(supabase.from('leave_requests').select('id, student_id, kind, starts_at, ends_at, category, reason, status, created_at').in('student_id', ids).gte('ends_at', since).order('starts_at', { ascending: false }).limit(300)) as Promise<Leave[]>
   : Promise.resolve([] as Leave[])
 
+/** Discipline notes: good-relations notes are left out (they are not a problem to count). */
 export const conductSince = (ids: string[], since: string) => ids.length
-  ? ok(supabase.from('conduct_notes').select('id, student_id, category, severity, note, happened_at, resolved_at').in('student_id', ids).gte('happened_at', since).order('happened_at', { ascending: false }).limit(500)) as Promise<Conduct[]>
+  ? ok(supabase.from('conduct_notes').select('id, student_id, category, severity, note, happened_at, resolved_at, relation, with_ids').in('student_id', ids).or('relation.is.null,relation.neq.friendship').gte('happened_at', since).order('happened_at', { ascending: false }).limit(500)) as Promise<Conduct[]>
+  : Promise.resolve([] as Conduct[])
+
+/** Conflicts and good relations that touch the class: written about one of its students or naming one in «Кіммен». */
+export const relationsSince = (ids: string[], since: string) => ids.length
+  ? ok(supabase.from('conduct_notes').select('id, student_id, category, severity, note, happened_at, resolved_at, relation, with_ids')
+    .not('relation', 'is', null).gte('happened_at', since).or(`student_id.in.(${ids.join(',')}),with_ids.ov.{${ids.join(',')}}`)
+    .order('happened_at', { ascending: false }).limit(1000)) as Promise<Conduct[]>
   : Promise.resolve([] as Conduct[])
 
 export const decideLeave = (id: string, approve: boolean) =>

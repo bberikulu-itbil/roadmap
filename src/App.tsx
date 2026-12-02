@@ -10,6 +10,7 @@ import { Ctx } from './ktl/App'
 import Login from './screens/Login'
 import Today from './screens/Today'
 import Students from './screens/Students'
+import Relations from './screens/Relations'
 // class-management screens moved over from Key To Life
 import MyClass from './ktl/screens/MyClass'
 import Mentor from './ktl/screens/Mentor'
@@ -85,6 +86,7 @@ function Signed({ userId, path }: { userId: string; path: string }) {
     else if (!seg) screen = <Today cls={cls} data={data.data} reload={data.reload} />
     else screen = <Students cls={cls} data={data.data} selected={arg} />
   }
+  else if (seg === 'map') screen = <Relations key={cls.id} cls={cls} />
   else if (seg === 'class') screen = <MyClass key={path} classId={c} />
   else if (seg === 'mentor') screen = <Mentor key={path} studentId={arg} classId={query.get('class') ?? cls.id} />
   else if (seg === 'journal') screen = <Journal key={path} classId={c} />
