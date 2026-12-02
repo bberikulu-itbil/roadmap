@@ -5,9 +5,7 @@ export const MENU: MenuItem[] = [
   { path: '/students', label: 'Оқушылар', icon: 'users', group: 'Тану' },
   { path: '/surveys', label: 'Сауалнамалар', icon: 'file', group: 'Тану' },
   { path: '/', label: 'Шолу', icon: 'today', group: 'Талдау' },
-  { path: '/analytics', label: 'Анализдер', icon: 'chart', group: 'Талдау' },
-  { path: '/conduct', label: 'Тәртіп ескертпелері', short: 'Ескертпе', icon: 'flag', group: 'Талдау' },
-  { path: '/leaves', label: 'Рұқсаттар', icon: 'out', group: 'Басқару' },
+  { path: '/discipline', label: 'Тәртіп', icon: 'flag', group: 'Талдау' },
   { path: '/council', label: 'Тапсырмалар', icon: 'council', group: 'Басқару' },
   { path: '/dorm', label: 'Жатақхана', icon: 'home', group: 'Басқару' },
   { path: '/journal', label: 'Сынып күнтізбесі', short: 'Күнтізбе', icon: 'map', group: 'Бағыттау' },
@@ -15,4 +13,4 @@ export const MENU: MenuItem[] = [
 ]
 
 /** Phone: four buttons at the bottom, the rest behind «Тағы». */
-export const PHONE_TABS = ['/', '/students', '/conduct', '/journal']
+export const PHONE_TABS = ['/', '/students', '/discipline', '/journal']

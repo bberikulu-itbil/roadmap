@@ -42,7 +42,7 @@ export default function Today({ cls, data, reload }: { cls: Klass; data: ClassDa
       <div className="grid xl:grid-cols-[3fr_2fr] gap-6 items-start">
         <div className="grid gap-6">
           <Card className="p-5 grid gap-1">
-            <div className="flex items-baseline gap-2 mb-2"><h2 className="text-[17px] font-bold">Рұқсат сұраулары</h2><a href="#/leaves" className="ml-auto text-sm font-semibold text-accent">Барлық рұқсаттар →</a></div>
+            <div className="flex items-baseline gap-2 mb-2"><h2 className="text-[17px] font-bold">Рұқсат сұраулары</h2><a href="#/discipline/leaves" className="ml-auto text-sm font-semibold text-accent">Барлық рұқсаттар →</a></div>
             {pending.length === 0 && <p className="text-sm text-muted py-2">Шешім күтіп тұрған сұрау жоқ.</p>}
             {pending.map((l) => {
               const s = name.get(l.student_id)

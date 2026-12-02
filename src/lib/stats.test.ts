@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import type { AttRow, Conduct, Leave } from './api'
-import { absentStreak, attention, dailySeries, initials, isOutNow, rate, relationGraph, sociogram, weekNotes, yearStart } from './stats'
+import { absentStreak, attention, dailySeries, initials, interestGraph, isOutNow, rate, relationGraph, sociogram, weekNotes, yearStart } from './stats'
 
 const a = (student_id: string, session_date: string, status: AttRow['status']): AttRow => ({ student_id, session_date, status })
-const note = (student_id: string, happened_at: string): Conduct => ({ id: happened_at, student_id, category: 'late', severity: 1, note: '', happened_at, resolved_at: null, relation: null, with_ids: [] })
+const note = (student_id: string, happened_at: string): Conduct => ({ id: happened_at, student_id, category: 'late', severity: 1, note: '', happened_at, resolved_at: null, relation: null, with_ids: [], kind: 'late', area: 'duty', positive: false, details: {} })
 
 assert.equal(rate([]), null)
 assert.equal(rate([a('s', '2026-12-01', 'present'), a('s', '2026-12-01', 'late'), a('s', '2026-12-01', 'absent'), a('s', '2026-12-01', 'excused')]), 50)
@@ -57,4 +57,13 @@ assert.equal(so.nodes.get('f')!.negIn, 3)
 assert.deepEqual(so.signals.map((x) => [x.id, x.kind]), [['f', 'rejected']])
 assert.equal(so.nodes.get('a')!.posIn, 3)
 assert.deepEqual(so.leaders, ['a', 'c'])
+// interests: shared clubs tie students; a club with one class member makes no group; duplicates count once
+const ig = interestGraph(['a', 'b', 'c'], [
+  { student_id: 'a', key: 'k1', label: 'Робот' }, { student_id: 'b', key: 'k1', label: 'Робот' }, { student_id: 'b', key: 'k1', label: 'Робот' },
+  { student_id: 'a', key: 'k2', label: 'Шахмат' }, { student_id: 'b', key: 'k2', label: 'Шахмат' }, { student_id: 'c', key: 'k3', label: 'Хор' }, { student_id: 'z', key: 'k3', label: 'Хор' }])
+assert.deepEqual(ig.ties, [{ a: 'a', b: 'b', shared: ['Робот', 'Шахмат'] }])
+assert.deepEqual(ig.groups.map((g) => g.key), ['k1', 'k2'])
+assert.equal(ig.count.get('c'), 1)
+// good notes are not counted as discipline
+assert.deepEqual(weekNotes([...notes, { ...note('t', '2026-11-30T10:00:00'), positive: true }], now), { week: 3, before: 1 })
 console.log('stats ok')

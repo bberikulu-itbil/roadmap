@@ -49,7 +49,7 @@ export function attention(ids: string[], att: AttRow[], notes: Conduct[], now = 
   for (const id of ids) {
     const streak = absentStreak(att, id)
     if (streak >= 2) out.push({ student_id: id, kind: 'absent', count: streak })
-    const week = notes.filter((n) => n.student_id === id && new Date(n.happened_at).getTime() >= weekAgo).length
+    const week = notes.filter((n) => n.student_id === id && !n.positive && new Date(n.happened_at).getTime() >= weekAgo).length
     if (week >= 2) out.push({ student_id: id, kind: 'conduct', count: week })
   }
   return out.sort((a, b) => (a.kind === b.kind ? b.count - a.count : a.kind === 'absent' ? -1 : 1))
@@ -61,6 +61,7 @@ export const isOutNow = (l: Leave, now = Date.now()) => l.status === 'approved' 
 /** Conduct notes in the last 7 days and in the 7 days before. */
 export function weekNotes(notes: Conduct[], now = new Date()) {
   const t = now.getTime(), w = 7 * 864e5
+  notes = notes.filter((n) => !n.positive)
   const age = (n: Conduct) => t - new Date(n.happened_at).getTime()
   return { week: notes.filter((n) => age(n) < w).length, before: notes.filter((n) => age(n) >= w && age(n) < 2 * w).length }
 }
@@ -71,11 +72,6 @@ const MONTHS = ['қаңтар', 'ақпан', 'наурыз', 'сәуір', 'м�
 const DAYS = ['Жексенбі', 'Дүйсенбі', 'Сейсенбі', 'Сәрсенбі', 'Бейсенбі', 'Жұма', 'Сенбі']
 export const dayMonth = (s: string | Date) => { const d = new Date(s); return `${d.getDate()} ${MONTHS[d.getMonth()]}` }
 export const longToday = (d = new Date()) => `${DAYS[d.getDay()]}, ${dayMonth(d)}`
-
-export const CONDUCT_LABEL: Record<string, string> = {
-  late: 'Кешігу', skip: 'Сабақ қалдыру', phone: 'Телефон', uniform: 'Мектеп формасы',
-  behavior: 'Жүріс-тұрыс', dorm: 'Жатақхана', damage: 'Мүлікке зиян', other: 'Басқа',
-}
 
 /* ---------- Араласу картасы: who gets on with whom, from conflict and good-relations notes ---------- */
 export type Tie = { a: string; b: string; good: number; bad: number }
@@ -189,4 +185,26 @@ export function sociogram(ids: string[], questions: PeerQ[], replies: PeerReply[
     if (leaders.includes(id) && n.negIn >= 2) signals.push({ id, kind: 'tension', text: `Көп таңдалады (${n.posIn}), бірақ ${n.negIn} оқушыға қиын` })
   }
   return { nodes, pos, neg, mutual, leaders, isolated, clusters, bridges, signals, respondents }
+}
+
+/* ---------- Қызығушылық: students tied by clubs and contests they share ---------- */
+export type Membership = { student_id: string; key: string; label: string }
+export function interestGraph(ids: string[], rows: Membership[]) {
+  const inClass = new Set(ids)
+  const byKey = new Map<string, { key: string; label: string; members: string[] }>()
+  for (const r of rows) {
+    if (!inClass.has(r.student_id)) continue
+    const g = byKey.get(r.key) ?? { key: r.key, label: r.label, members: [] }
+    if (!g.members.includes(r.student_id)) g.members.push(r.student_id)
+    byKey.set(r.key, g)
+  }
+  const groups = [...byKey.values()].filter((g) => g.members.length >= 2).sort((a, b) => b.members.length - a.members.length)
+  const ties = new Map<string, { a: string; b: string; shared: string[] }>()
+  for (const g of groups) for (let i = 0; i < g.members.length; i++) for (let j = i + 1; j < g.members.length; j++) {
+    const [a, b] = [g.members[i], g.members[j]].sort()
+    const t = ties.get(a + b) ?? { a, b, shared: [] }
+    t.shared.push(g.label); ties.set(a + b, t)
+  }
+  const count = new Map(ids.map((id) => [id, [...byKey.values()].filter((g) => g.members.includes(id)).length]))
+  return { groups, ties: [...ties.values()], count }
 }

@@ -10,11 +10,13 @@ It is a companion of Key To Life (repo bberikulu-itbil/key-to-life): the same Su
 - Real student data (names, ЖСН, photos) never goes into files, tests or issues; use demo names.
 - Database changes (migrations, RPCs) live in the key-to-life repo (`supabase/migrations/`), not here.
 - `src/ktl/` is a copy of Key To Life's class-management screens and everything they import (from key-to-life
-  `web/src`, 1.31.0); `src/ktl/App.tsx` is a small stand-in that only provides `useMe`. When those screens change
+  `web/src`, 1.32.0); `src/ktl/App.tsx` is a small stand-in that only provides `useMe`. When those screens change
   in Key To Life, copy the changed files here again. `screens/MyClass.tsx` and `screens/Council.tsx` (Ішкі кеңес)
   were removed from Key To Life: their only copy is here, edit them here (MyClass exports the student/staff
   pieces the «Оқушылар» card uses; Council takes `only`/`title` and exports `CouncilFor`). `screens/Surveys.tsx` here
   sends to the user's own classes only and has the «Социометрия» template (re-apply both when copying it again).
+- Conduct notes use the area/kind system of `src/ktl/lib/conductAreas.ts` (copied from Key To Life): stats that count
+  problems skip `positive` notes. «Тәртіп» (screens/Discipline.tsx) embeds the copied Conduct and Leaves screens.
 - Sociometry results are private to the class teacher and the tutor (checked by the `sociometry` RPC). Show
   «назар аудару сигналдары» as facts with their reason, never as labels about a child. Pages that did not move open in Key To Life via `ktl()`.
 
