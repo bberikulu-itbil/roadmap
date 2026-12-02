@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ktl, type Klass } from '../lib/api'
+import type { Klass } from '../lib/api'
 import type { ClassData } from '../lib/classData'
 import { CONDUCT_LABEL, absentStreak, dayMonth, hm, isOutNow, ratesByStudent } from '../lib/stats'
 import { Avatar, Card, Icon } from '../components/ui'
@@ -33,7 +33,7 @@ export default function Students({ cls, data, selected }: { cls: Klass; data: Cl
           <Icon n="search" size={18} />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Оқушыны іздеу" aria-label="Оқушыны іздеу" className="flex-1 bg-transparent outline-none text-fg" />
         </label>
-        <a href={ktl(`/class/${cls.id}`)} className="h-11 px-4 rounded-[12px] bg-accent text-on-accent font-semibold grid place-items-center">+ Оқушы қосу ↗</a>
+        <a href={`#/class/${cls.id}`} className="h-11 px-4 rounded-[12px] bg-accent text-on-accent font-semibold grid place-items-center">+ Оқушы қосу</a>
       </header>
       <div className="flex flex-wrap gap-2">{chip('all', 'Барлығы', rows.length)}{chip('look', 'Назар аудар', rows.filter(look).length)}{chip('out', 'Сыртта', rows.filter((r) => r.out).length)}</div>
 
@@ -94,10 +94,9 @@ function StudentCard({ s, data }: { s: { id: string; full_name: string; photo: s
           {events.map((e, i) => <p key={i} className="text-sm flex gap-2.5"><span className="text-muted w-20 shrink-0">{dayMonth(e.at)}</span><span className={e.tone}>●</span><span>{e.text}</span></p>)}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <a href={ktl(`/mentor/${s.id}`)} className="h-11 rounded-[12px] border border-line grid place-items-center font-semibold text-sm">Анкета ↗</a>
-          <a href={ktl('/conduct?new=1')} className="h-11 rounded-[12px] border border-line grid place-items-center font-semibold text-sm">Ескертпе жазу ↗</a>
+          <a href={`#/mentor/${s.id}`} className="h-11 rounded-[12px] border border-line grid place-items-center font-semibold text-sm">Анкета</a>
+          <a href="#/conduct?new=1" className="h-11 rounded-[12px] border border-line grid place-items-center font-semibold text-sm">Ескертпе жазу</a>
         </div>
-        <p className="text-xs text-muted">↗ — Key To Life-та ашылады</p>
       </div>
     </Card>
   )
