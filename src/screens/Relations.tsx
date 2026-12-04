@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { classStudents, relationsSince, type Klass } from '../lib/api'
-import { daysAgo, dayMonth, relationGraph, yearStart, type Tie } from '../lib/stats'
+import { daysAgo, dayMonth, forceLayout, relationGraph, yearStart, type Tie } from '../lib/stats'
 import { useLoad } from '../lib/useLoad'
 import { Avatar, Card, ErrorBox, Skeleton } from '../components/ui'
+import PeopleGraph from '../components/PeopleGraph'
 
 type Period = 'year' | 'month'
 const GOOD = '#13733a', BAD = '#c81e1e', MIXED = '#c2410c'
@@ -25,12 +26,8 @@ export default function Relations({ cls }: { cls: Klass }) {
   const { ties, lonely } = relationGraph(students.map((s) => s.id), notes)
   const name = new Map(students.map((s) => [s.id, s.full_name]))
 
-  // circle layout: 640×640, names outside the ring
-  const R = 230, C = 320, n = Math.max(students.length, 1)
-  const pos = new Map(students.map((s, i) => {
-    const a = (i / n) * 2 * Math.PI - Math.PI / 2
-    return [s.id, { x: C + R * Math.cos(a), y: C + R * Math.sin(a), a }]
-  }))
+  // good relations pull students together; conflicts only draw a line
+  const pos = forceLayout(students.map((s) => s.id), ties.filter((t) => t.good).map((t) => [t.a, t.b, Math.min(t.good, 3)]))
   const mine = (t: Tie) => !pick || t.a === pick || t.b === pick
   const listed = (pick ? ties.filter(mine) : ties).sort((x, y) => (y.bad + y.good) - (x.bad + x.good))
   const notesOf = pick ? notes.filter((x) => x.student_id === pick || x.with_ids.includes(pick)) : []
@@ -50,27 +47,10 @@ export default function Relations({ cls }: { cls: Klass }) {
 
       <div className="grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-5 items-start">
         <Card className="p-4">
-          <svg viewBox="0 0 640 640" className="w-full h-auto" role="img"
-            aria-label={`${cls.name}: ${ties.filter((t) => t.good).length} жақсы байланыс, ${ties.filter((t) => t.bad).length} конфликт. Толығы оң жақтағы тізімде.`}>
-            <circle cx={C} cy={C} r={R} fill="none" stroke="var(--color-line, #e4e7ee)" strokeDasharray="4 6" />
-            {ties.map((t) => {
-              const p = pos.get(t.a)!, q = pos.get(t.b)!
-              return <line key={t.a + t.b} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={tone(t)} strokeLinecap="round"
-                strokeWidth={1.5 + Math.min(t.good + t.bad, 5)} strokeDasharray={t.bad && !t.good ? '7 5' : undefined} opacity={mine(t) ? 0.85 : 0.08} />
-            })}
-            {students.map((s) => {
-              const p = pos.get(s.id)!, on = pick === s.id, alone = lonely.includes(s.id)
-              const right = Math.cos(p.a) >= 0
-              const lx = C + (R + 22) * Math.cos(p.a), ly = C + (R + 22) * Math.sin(p.a)
-              return (
-                <g key={s.id} onClick={() => setPick(on ? null : s.id)} className="cursor-pointer">
-                  <circle cx={p.x} cy={p.y} r={on ? 13 : 9} fill={on ? '#c9a23c' : alone ? '#ffffff' : '#16264f'} stroke="#16264f" strokeWidth={2} />
-                  <text x={lx} y={ly + 4} textAnchor={Math.abs(Math.cos(p.a)) < 0.2 ? 'middle' : right ? 'start' : 'end'}
-                    fontSize={13} fontWeight={on ? 700 : 500} fill={pick && !on && !ties.some((t) => mine(t) && (t.a === s.id || t.b === s.id)) ? '#8a94a6' : '#111a2e'}>{short(s.full_name)}</text>
-                </g>
-              )
-            })}
-          </svg>
+          <PeopleGraph pos={pos} pick={pick} onPick={setPick}
+            label={`${cls.name}: ${ties.filter((t) => t.good).length} жақсы байланыс, ${ties.filter((t) => t.bad).length} конфликт. Толығы оң жақтағы тізімде.`}
+            nodes={students.map((s) => ({ id: s.id, label: short(s.full_name), r: 9, fill: lonely.includes(s.id) ? '#ffffff' : '#16264f' }))}
+            edges={ties.map((t) => ({ a: t.a, b: t.b, color: tone(t), width: 1.5 + Math.min(t.good + t.bad, 5), dash: t.bad && !t.good ? '7 5' : undefined }))} />
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted px-2">
             <span className="flex items-center gap-2"><span className="w-6 h-1 rounded-full" style={{ background: GOOD }} />Жақсы қарым-қатынас</span>
             <span className="flex items-center gap-2"><span className="w-6 h-0 border-t-[3px] border-dashed" style={{ borderColor: BAD }} />Конфликт, төбелес</span>
