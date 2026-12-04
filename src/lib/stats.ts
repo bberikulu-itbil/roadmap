@@ -245,3 +245,30 @@ export function forceLayout(ids: string[], links: [string, string, number][], si
   const ox = C - ((x0 + x1) / 2) * f, oy = C - ((y0 + y1) / 2) * f
   return new Map(ids.map((id, i) => [id, n > 1 ? { x: pos[i].x * f + ox, y: pos[i].y * f + oy } : { x: C, y: C }]))
 }
+
+/** First names for graph labels; two students with the same first name get their surname's initial. */
+export function shortNames(people: { id: string; full_name: string }[]): Map<string, string> {
+  const first = (n: string) => n.split(/\s+/)[1] ?? n
+  const count = new Map<string, number>()
+  for (const p of people) count.set(first(p.full_name), (count.get(first(p.full_name)) ?? 0) + 1)
+  return new Map(people.map((p) => { const f = first(p.full_name); return [p.id, count.get(f)! > 1 ? `${f} ${p.full_name[0]}.` : f] }))
+}
+
+/** Sociometric «target»: level 0 in the middle (most chosen) … level 3 on the outer ring. Each ring is spread evenly in `order`. */
+export function targetLayout(order: string[], level: Map<string, number>, size = 640): Map<string, Point> {
+  const C = size / 2, R = [0, 120, 195, 265]
+  const out = new Map<string, Point>()
+  for (let l = 0; l < 4; l++) {
+    const ring = order.filter((id) => level.get(id) === l)
+    const r = l === 0 && ring.length > 1 ? 55 : R[l]
+    ring.forEach((id, i) => { const a = (i / ring.length) * 2 * Math.PI - Math.PI / 2 + l * 0.3; out.set(id, { x: C + r * Math.cos(a), y: C + r * Math.sin(a) }) })
+  }
+  return out
+}
+export const RINGS = [{ r: 85, label: 'Жұлдыздар' }, { r: 160, label: 'Қалаулылар' }, { r: 230, label: 'Қабылданғандар' }, { r: 300, label: 'Таңдалмағандар' }]
+
+/** Status level for the target: 0 leader, 1 chosen at least as often as average, 2 chosen at least once, 3 not chosen. */
+export function statusLevel(g: Sociogram, id: string): number {
+  const n = g.nodes.get(id)!, ins = [...g.nodes.values()].map((x) => x.posIn), mean = ins.reduce((s, x) => s + x, 0) / Math.max(ins.length, 1)
+  return g.leaders.includes(id) ? 0 : n.posIn > 0 && n.posIn >= mean ? 1 : n.posIn > 0 ? 2 : 3
+}
