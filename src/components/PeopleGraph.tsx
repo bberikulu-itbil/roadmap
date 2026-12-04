@@ -4,8 +4,9 @@ export type GNode = { id: string; label: string; r: number; fill: string; dim?: 
 export type GEdge = { a: string; b: string; color: string; width: number; dash?: string; arrow?: boolean }
 
 /** A class drawn as people and lines; used by «Социометрия» and «Араласу картасы». Click a person to see only their lines. */
-export default function PeopleGraph({ nodes, edges, pos, pick, onPick, label }: {
+export default function PeopleGraph({ nodes, edges, pos, pick, onPick, label, rings }: {
   nodes: GNode[]; edges: GEdge[]; pos: Map<string, Point>; pick: string | null; onPick: (id: string | null) => void; label: string
+  rings?: { r: number; label: string }[]
 }) {
   const near = (e: GEdge) => !pick || e.a === pick || e.b === pick
   const linked = new Set(pick ? edges.filter(near).flatMap((e) => [e.a, e.b]) : [])
@@ -21,6 +22,12 @@ export default function PeopleGraph({ nodes, edges, pos, pick, onPick, label }: 
         ))}
       </defs>
       <rect width={640} height={640} fill="transparent" onClick={() => onPick(null)} />
+      {rings?.map((g, i) => (
+        <g key={g.label} pointerEvents="none">
+          <circle cx={320} cy={320} r={g.r} fill={i === 0 ? '#fef3c7' : 'none'} fillOpacity={0.6} stroke="#cbd2de" strokeDasharray="4 6" />
+          <text x={320} y={320 - g.r + 13} textAnchor="middle" fontSize={11} fill="#8a94a6" fontWeight={600}>{g.label}</text>
+        </g>
+      ))}
       {edges.map((e, i) => {
         const p = pos.get(e.a), q = pos.get(e.b)
         if (!p || !q) return null

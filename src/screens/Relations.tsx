@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { classStudents, relationsSince, type Klass } from '../lib/api'
-import { daysAgo, dayMonth, forceLayout, relationGraph, yearStart, type Tie } from '../lib/stats'
+import { daysAgo, dayMonth, forceLayout, relationGraph, shortNames, yearStart, type Tie } from '../lib/stats'
 import { useLoad } from '../lib/useLoad'
 import { Avatar, Card, ErrorBox, Skeleton } from '../components/ui'
 import PeopleGraph from '../components/PeopleGraph'
@@ -8,7 +8,6 @@ import PeopleGraph from '../components/PeopleGraph'
 type Period = 'year' | 'month'
 const GOOD = '#13733a', BAD = '#c81e1e', MIXED = '#c2410c'
 const tone = (t: Tie) => (t.good && t.bad ? MIXED : t.good ? GOOD : BAD)
-const short = (name: string) => name.split(/\s+/)[1] ?? name   // «Тегі Аты» → Аты
 
 /** «Араласу картасы» (a view of «Анализдер»): the class on a circle, a line for every pair a conflict or good-relations note connects. */
 export default function Relations({ cls }: { cls: Klass }) {
@@ -49,7 +48,7 @@ export default function Relations({ cls }: { cls: Klass }) {
         <Card className="p-4">
           <PeopleGraph pos={pos} pick={pick} onPick={setPick}
             label={`${cls.name}: ${ties.filter((t) => t.good).length} жақсы байланыс, ${ties.filter((t) => t.bad).length} конфликт. Толығы оң жақтағы тізімде.`}
-            nodes={students.map((s) => ({ id: s.id, label: short(s.full_name), r: 9, fill: lonely.includes(s.id) ? '#ffffff' : '#16264f' }))}
+            nodes={students.map((s) => ({ id: s.id, label: shortNames(students).get(s.id)!, r: 9, fill: lonely.includes(s.id) ? '#ffffff' : '#16264f' }))}
             edges={ties.map((t) => ({ a: t.a, b: t.b, color: tone(t), width: 1.5 + Math.min(t.good + t.bad, 5), dash: t.bad && !t.good ? '7 5' : undefined }))} />
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted px-2">
             <span className="flex items-center gap-2"><span className="w-6 h-1 rounded-full" style={{ background: GOOD }} />Жақсы қарым-қатынас</span>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { AttRow, Conduct, Leave } from './api'
-import { absentStreak, attention, dailySeries, forceLayout, initials, interestGraph, isOutNow, rate, relationGraph, sociogram, weekNotes, yearStart } from './stats'
+import { absentStreak, attention, dailySeries, forceLayout, initials, shortNames, targetLayout, interestGraph, isOutNow, rate, relationGraph, sociogram, weekNotes, yearStart } from './stats'
 
 const a = (student_id: string, session_date: string, status: AttRow['status']): AttRow => ({ student_id, session_date, status })
 const note = (student_id: string, happened_at: string): Conduct => ({ id: happened_at, student_id, category: 'late', severity: 1, note: '', happened_at, resolved_at: null, relation: null, with_ids: [], kind: 'late', area: 'duty', positive: false, details: {} })
@@ -79,4 +79,14 @@ console.log('stats ok')
   assert.ok(across > inside * 1.5, `groups apart: ${across} vs ${inside}`)
   for (const q of p.values()) assert.ok(q.x >= 60 && q.x <= 580 && q.y >= 60 && q.y <= 580)
   assert.deepEqual(forceLayout(ids, links), p)
+}
+
+// labels: a repeated first name gets the surname's initial
+assert.deepEqual([...shortNames([{ id: '1', full_name: 'Әлиев Нұржан' }, { id: '2', full_name: 'Бекұлы Нұржан' }, { id: '3', full_name: 'Сейіт Онур' }]).values()], ['Нұржан Ә.', 'Нұржан Б.', 'Онур'])
+// target: a lone leader sits in the middle, others on their rings
+{
+  const t = targetLayout(['a', 'b', 'c'], new Map([['a', 0], ['b', 1], ['c', 3]]))
+  assert.deepEqual(t.get('a'), { x: 320, y: 320 })
+  assert.equal(Math.round(Math.hypot(t.get('b')!.x - 320, t.get('b')!.y - 320)), 120)
+  assert.equal(Math.round(Math.hypot(t.get('c')!.x - 320, t.get('c')!.y - 320)), 265)
 }

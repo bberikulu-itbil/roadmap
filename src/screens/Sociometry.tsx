@@ -1,19 +1,24 @@
 import { useMemo, useState } from 'react'
 import { sociometry, type Klass, type Student } from '../lib/api'
-import { dayMonth, forceLayout, sociogram, type PeerQ, type Sociogram } from '../lib/stats'
+import { RINGS, dayMonth, forceLayout, shortNames, sociogram, statusLevel, targetLayout, type PeerQ, type Sociogram } from '../lib/stats'
 import { useLoad } from '../lib/useLoad'
 import { Card, ErrorBox, Skeleton } from '../components/ui'
 import PeopleGraph, { type GEdge } from '../components/PeopleGraph'
 
 const GROUP = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#0891b2', '#db2777', '#65a30d', '#b45309']
-const short = (name: string) => name.split(/\s+/)[1] ?? name
+type View = 'status' | 'groups' | 'hard'
+const VIEWS: [View, string, string][] = [
+  ['status', 'Мәртебе', 'Ортада — көп таңдалғандар, шетте — ешкім таңдамағандар. Жасыл сызық — бірін-бірі таңдағандар.'],
+  ['groups', 'Топтар', 'Бірін-бірі таңдағандар қатар тұрады, түсі — топ. Сұр көрсеткі — бір жақты таңдау (кім → кімді).'],
+  ['hard', 'Қиындықтар', '«Кіммен жұмыс істеу қиынырақ?» жауаптары: көрсеткі кім → кімді атағанын көрсетеді. Шеңбер үлкен болған сайын, көп аталған.'],
+]
 
 /** «Анализдер → Социометрия»: the class graph from the «Сыныптастар» survey — leaders, isolated, groups, bridges, signals. */
 export default function Sociometry({ cls, students }: { cls: Klass; students: Student[] }) {
   const rows = useLoad(() => sociometry(cls.id), [cls.id])
   const [pick, setPick] = useState<string | null>(null)
   const [surveyId, setSurveyId] = useState<string | null>(null)
-  const [showNeg, setShowNeg] = useState(true)
+  const [view, setView] = useState<View>('status')
   const [only, setOnly] = useState<number | null>(null)   // one question, or all of them
   const ids = students.map((s) => s.id)
   const surveys = rows.data ? [...new Map(rows.data.map((r) => [r.survey_id, r])).values()] : []   // newest first
@@ -45,21 +50,29 @@ export default function Sociometry({ cls, students }: { cls: Klass; students: St
   const helpers = ids.filter((id) => g.nodes.get(id)!.helpIn >= 2).sort((a, b) => g.nodes.get(b)!.helpIn - g.nodes.get(a)!.helpIn).slice(0, 5)
 
   const line = (k: string) => k.split('>') as [string, string]
-  const edges: GEdge[] = [
-    ...[...g.pos].filter(([k]) => { const [a, b] = line(k); return !(g.pos.has(`${b}>${a}`) && a > b) }).map(([k, w]): GEdge => {
-      const [a, b] = line(k), both = g.pos.has(`${b}>${a}`)
-      return both ? { a, b, color: '#13733a', width: 2.5 + Math.min(w + g.pos.get(`${b}>${a}`)!, 12) / 4 } : { a, b, color: '#64748b', width: 1.4, arrow: true }
-    }),
-    ...(showNeg ? [...g.neg].map((k): GEdge => { const [a, b] = line(k); return { a, b, color: '#c81e1e', width: 1.6, dash: '5 4', arrow: true } }) : []),
-  ]
+  const short = shortNames(students)
+  const lab = (id: string) => short.get(id) ?? ''
+  const mutualEdges = g.mutual.map(([a, b]): GEdge => ({ a, b, color: '#13733a', width: 2.5 + Math.min(g.pos.get(`${a}>${b}`)! + g.pos.get(`${b}>${a}`)!, 12) / 4 }))
+  const oneWay = [...g.pos.keys()].map(line).filter(([a, b]) => !g.pos.has(`${b}>${a}`))
+  const edges: GEdge[] = view === 'hard'
+    ? [...g.neg].map((k): GEdge => { const [a, b] = line(k); return { a, b, color: '#c81e1e', width: 1.6, dash: '5 4', arrow: true } })
+    : [...mutualEdges, ...oneWay.filter(([a, b]) => view === 'groups' || a === pick || b === pick).map(([a, b]): GEdge => ({ a, b, color: '#94a3b8', width: 1.3, arrow: true }))]
   const nodes = ids.map((id) => {
     const nd = g.nodes.get(id)!
-    return { id, label: short(name.get(id) ?? ''), r: 8 + Math.min(nd.posIn, 8) * 1.5, fill: nd.cluster === null ? '#ffffff' : GROUP[nd.cluster % GROUP.length], dim: !nd.answered }
+    return view === 'hard'
+      ? { id, label: lab(id), r: 7 + Math.min(nd.negIn, 8) * 2, fill: nd.negIn ? '#fecaca' : '#ffffff', dim: !nd.answered }
+      : { id, label: lab(id), r: 8 + Math.min(nd.posIn, 8) * 1.5, fill: nd.cluster === null ? '#ffffff' : GROUP[nd.cluster % GROUP.length], dim: !nd.answered }
   })
+  const level = new Map(ids.map((id) => [id, statusLevel(g, id)]))
+  const order = [...ids].sort((a, b) => (g.nodes.get(a)!.cluster ?? 99) - (g.nodes.get(b)!.cluster ?? 99))
+  const where = view === 'status' ? targetLayout(order, level) : pos
   const silent = ids.filter((id) => !g.nodes.get(id)!.answered)
   const from = (id: string) => [...g.pos.keys()].map(line).filter(([a]) => a === id).map(([, b]) => b)
   const to = (id: string) => [...g.pos.keys()].map(line).filter(([, b]) => b === id).map(([a]) => a)
-  const names = (xs: string[]) => xs.map((x) => short(name.get(x) ?? '')).join(', ') || '—'
+  const half = g.respondents * 2 >= ids.length
+  const noMutual = ids.filter((id) => g.nodes.get(id)!.answered && !g.mutual.some(([a, b]) => a === id || b === id))
+  const hardTop = ids.filter((id) => g.nodes.get(id)!.negIn >= 2).sort((a, b) => g.nodes.get(b)!.negIn - g.nodes.get(a)!.negIn)
+  const names = (xs: string[]) => xs.map(lab).join(', ') || '—'
 
   return (
     <div className="grid gap-5">
@@ -70,8 +83,27 @@ export default function Sociometry({ cls, students }: { cls: Klass; students: St
           </select>
         </label>
         <span className="text-sm text-muted">{g.respondents} / {ids.length} оқушы жауап берді{prev ? ` · жақшада: ${dayMonth(prev.created_at)}-пен айырмасы` : ''}</span>
-        <label className="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" checked={showNeg} onChange={(e) => setShowNeg(e.target.checked)} className="size-5" />Теріс таңдауларды көрсету</label>
-        <a href="#/surveys/new" className="h-10 px-3 rounded-[10px] border border-line bg-surface font-semibold text-sm grid place-items-center">+ Жаңа социометрия</a>
+        <a href="#/surveys/new" className="ml-auto h-10 px-3 rounded-[10px] border border-line bg-surface font-semibold text-sm grid place-items-center">+ Жаңа социометрия</a>
+      </div>
+
+      <Card className="p-5 grid gap-1.5 bg-accent-soft/40">
+        <h2 className="text-[15px] font-bold">Қысқаша</h2>
+        <ul className="text-sm grid gap-1 list-disc pl-5">
+          {!half && <li><span className="font-semibold">{g.respondents} / {ids.length}</span> оқушы жауап берді — жартысынан азы. Қорытынды жасауға ерте: көпшілік жауап бергенше күтіңіз.</li>}
+          {g.clusters.map((c, i) => <li key={i}><span className="inline-block size-2.5 rounded-full mr-1.5" style={{ background: GROUP[i % GROUP.length] }} /><span className="font-semibold">{i + 1}-топ</span> ({c.length}): {names(c)} — бірін-бірі таңдайды.</li>)}
+          {g.leaders.length > 0 && <li>Ең көп таңдалғандар: {g.leaders.map((id) => `${lab(id)} (${g.nodes.get(id)!.posIn})`).join(', ')}.</li>}
+          {g.bridges.length > 0 && <li>Топтарды байланыстыратындар: {names(g.bridges)}.</li>}
+          {noMutual.length > 0 && <li>Жауап берген, бірақ ешкіммен өзара таңдауы жоқ: {names(noMutual)}.</li>}
+          {half && g.isolated.length > 0 && <li>Ешкім таңдамаған: {names(g.isolated)} — сөйлесіп, бақылап көріңіз (бұл үкім емес).</li>}
+          {hardTop.length > 0 && <li className="text-danger">«Қиынырақ» деп жиі аталғандар: {hardTop.map((id) => `${lab(id)} (${g.nodes.get(id)!.negIn})`).join(', ')}.</li>}
+        </ul>
+      </Card>
+
+      <div role="tablist" aria-label="Көрініс" className="flex gap-1 p-1 rounded-[12px] bg-line/60 justify-self-start">
+        {VIEWS.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
+            className={`h-9 px-3.5 rounded-[9px] text-sm font-semibold ${view === k ? 'bg-surface text-accent shadow-card' : 'text-muted'}`}>{l}</button>
+        ))}
       </div>
 
       <div role="group" aria-label="Сұрақ" className="flex flex-wrap gap-1.5">
@@ -86,13 +118,14 @@ export default function Sociometry({ cls, students }: { cls: Klass; students: St
 
       <div className="grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-5 items-start">
         <Card className="p-4">
-          <PeopleGraph nodes={nodes} edges={edges} pos={pos} pick={pick} onPick={setPick}
+          <p className="text-sm text-muted px-2 pb-2">{VIEWS.find(([k]) => k === view)![2]} Оқушыны бассаңыз, тек оның байланыстары қалады.</p>
+          <PeopleGraph nodes={nodes} edges={edges} pos={where} pick={pick} onPick={setPick} rings={view === 'status' ? RINGS : undefined}
             label={`${g.mutual.length} өзара таңдау, ${g.clusters.length} топ, ${g.neg.size} теріс таңдау. Толығы оң жақта.`} />
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted px-2">
-            <span className="flex items-center gap-2"><span className="w-6 h-1 rounded-full bg-[#13733a]" />Өзара таңдау</span>
-            <span className="flex items-center gap-2"><span className="w-6 h-0.5 bg-[#64748b]" />→ Бір жақты таңдау (кім → кімді)</span>
-            <span className="flex items-center gap-2"><span className="w-6 border-t-2 border-dashed border-[#c81e1e]" />«Қиынырақ»</span>
-            <span>Шеңбер өлшемі — неше адам таңдады; түсі — топ; бозғылт — әлі жауап бермеген. Бірін-бірі таңдағандар қатар тұрады.</span>
+            {view === 'hard' ? <span className="flex items-center gap-2"><span className="w-6 border-t-2 border-dashed border-[#c81e1e]" />«Қиынырақ» деп атады</span> : <>
+              <span className="flex items-center gap-2"><span className="w-6 h-1 rounded-full bg-[#13733a]" />Өзара таңдау</span>
+              <span className="flex items-center gap-2"><span className="w-6 h-0.5 bg-[#94a3b8]" />→ Бір жақты таңдау</span></>}
+            <span>Бозғылт — әлі жауап бермеген.</span>
           </div>
         </Card>
 
@@ -110,12 +143,6 @@ export default function Sociometry({ cls, students }: { cls: Klass; students: St
           )}
           <List title="Көшбасшылар" hint="Көп оқушы таңдаған" ids={g.leaders} name={name} extra={(id) => `${g.nodes.get(id)!.posIn} таңдау${delta(id)}`} onPick={setPick} />
           <List title="Ешкім таңдамаған" hint="Жақсы таңдау алмаған; бұл «оқшау» деген үкім емес" ids={g.isolated} name={name} extra={delta} onPick={setPick} />
-          <Card className="p-5 grid gap-2">
-            <h2 className="text-[15px] font-bold">Топтар <span className="text-muted font-medium">{g.clusters.length}</span></h2>
-            {g.clusters.length === 0 && <p className="text-sm text-muted">Өзара таңдаулардан топ құралмады.</p>}
-            {g.clusters.map((c, i) => <p key={i} className="text-sm flex gap-2"><span className="size-3 rounded-full mt-1 shrink-0" style={{ background: GROUP[i % GROUP.length] }} />{c.map((id) => short(name.get(id) ?? '')).join(', ')}</p>)}
-            {g.bridges.length > 0 && <p className="text-sm"><span className="font-semibold">Көпірлер:</span> {g.bridges.map((id) => short(name.get(id) ?? '')).join(', ')} — топтарды байланыстырады.</p>}
-          </Card>
           <List title="Көмек сұрайтын оқушылар" hint="«Қиын жағдайда кімнен көмек сұрайсың?»" ids={helpers} name={name} extra={(id) => `${g.nodes.get(id)!.helpIn} адам`} onPick={setPick} />
           <Card className="p-5 grid gap-2 border border-warning/30">
             <h2 className="text-[15px] font-bold">Назар аудару сигналдары</h2>
