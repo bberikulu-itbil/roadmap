@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { AttRow, Conduct, Leave } from './api'
-import { absentStreak, attention, dailySeries, initials, interestGraph, isOutNow, rate, relationGraph, sociogram, weekNotes, yearStart } from './stats'
+import { absentStreak, attention, dailySeries, forceLayout, initials, interestGraph, isOutNow, rate, relationGraph, sociogram, weekNotes, yearStart } from './stats'
 
 const a = (student_id: string, session_date: string, status: AttRow['status']): AttRow => ({ student_id, session_date, status })
 const note = (student_id: string, happened_at: string): Conduct => ({ id: happened_at, student_id, category: 'late', severity: 1, note: '', happened_at, resolved_at: null, relation: null, with_ids: [], kind: 'late', area: 'duty', positive: false, details: {} })
@@ -67,3 +67,16 @@ assert.equal(ig.count.get('c'), 1)
 // good notes are not counted as discipline
 assert.deepEqual(weekNotes([...notes, { ...note('t', '2026-11-30T10:00:00'), positive: true }], now), { week: 3, before: 1 })
 console.log('stats ok')
+
+// force layout: two tight trios end up apart, everything stays inside the box, same input → same picture
+{
+  const ids = ['a', 'b', 'c', 'x', 'y', 'z', 'lone']
+  const links: [string, string, number][] = [['a', 'b', 2], ['b', 'c', 2], ['a', 'c', 2], ['x', 'y', 2], ['y', 'z', 2], ['x', 'z', 2]]
+  const p = forceLayout(ids, links)
+  const d = (u: string, v: string) => Math.hypot(p.get(u)!.x - p.get(v)!.x, p.get(u)!.y - p.get(v)!.y)
+  const inside = (d('a', 'b') + d('b', 'c') + d('x', 'y') + d('y', 'z')) / 4
+  const across = (d('a', 'x') + d('b', 'y') + d('c', 'z')) / 3
+  assert.ok(across > inside * 1.5, `groups apart: ${across} vs ${inside}`)
+  for (const q of p.values()) assert.ok(q.x >= 60 && q.x <= 580 && q.y >= 60 && q.y <= 580)
+  assert.deepEqual(forceLayout(ids, links), p)
+}

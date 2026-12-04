@@ -208,3 +208,40 @@ export function interestGraph(ids: string[], rows: Membership[]) {
   const count = new Map(ids.map((id) => [id, [...byKey.values()].filter((g) => g.members.includes(id)).length]))
   return { groups, ties: [...ties.values()], count }
 }
+
+/* ---------- graph layout: people who are tied sit close, the rest spread out ---------- */
+export type Point = { x: number; y: number }
+/** Force layout (Fruchterman–Reingold) in a size×size box with `pad` kept free for labels. Deterministic: starts from a circle. */
+export function forceLayout(ids: string[], links: [string, string, number][], size = 640, pad = 60, iters = 400): Map<string, Point> {
+  const n = ids.length, C = size / 2, R = C - pad
+  const pos = ids.map((_, i) => { const a = (i / Math.max(n, 1)) * 2 * Math.PI - Math.PI / 2; return { x: C + R * Math.cos(a), y: C + R * Math.sin(a) } })
+  const at = new Map(ids.map((id, i) => [id, i]))
+  const ls = links.map(([a, b, w]) => [at.get(a), at.get(b), w] as const).filter((l): l is [number, number, number] => l[0] !== undefined && l[1] !== undefined && l[0] !== l[1])
+  const k = 0.9 * Math.sqrt((size - 2 * pad) ** 2 / Math.max(n, 1))
+  let t = size / 8
+  for (let it = 0; it < iters; it++) {
+    const d = pos.map(() => ({ x: 0, y: 0 }))
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      let dx = pos[i].x - pos[j].x, dy = pos[i].y - pos[j].y
+      if (!dx && !dy) { dx = 0.1 * (i - j); dy = 0.1 }
+      const dist = Math.max(Math.hypot(dx, dy), 1), f = (k * k) / dist
+      d[i].x += (dx / dist) * f; d[i].y += (dy / dist) * f; d[j].x -= (dx / dist) * f; d[j].y -= (dy / dist) * f
+    }
+    for (const [i, j, w] of ls) {
+      const dx = pos[i].x - pos[j].x, dy = pos[i].y - pos[j].y, dist = Math.max(Math.hypot(dx, dy), 1), f = ((dist * dist) / k) * Math.min(w, 3)
+      d[i].x -= (dx / dist) * f; d[i].y -= (dy / dist) * f; d[j].x += (dx / dist) * f; d[j].y += (dy / dist) * f
+    }
+    for (let i = 0; i < n; i++) {
+      d[i].x += (C - pos[i].x) * 0.02 * k; d[i].y += (C - pos[i].y) * 0.02 * k   // light pull to the middle keeps loners in view
+      const len = Math.max(Math.hypot(d[i].x, d[i].y), 1e-9), step = Math.min(len, t)
+      pos[i] = { x: Math.min(size - pad, Math.max(pad, pos[i].x + (d[i].x / len) * step)), y: Math.min(size - pad, Math.max(pad, pos[i].y + (d[i].y / len) * step)) }
+    }
+    t = Math.max(t * 0.985, 0.5)
+  }
+  // stretch the picture to fill the box (same scale both ways, so distances keep their meaning)
+  const xs = pos.map((p) => p.x), ys = pos.map((p) => p.y)
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const f = (size - 2 * pad) / Math.max(x1 - x0, y1 - y0, 1)
+  const ox = C - ((x0 + x1) / 2) * f, oy = C - ((y0 + y1) / 2) * f
+  return new Map(ids.map((id, i) => [id, n > 1 ? { x: pos[i].x * f + ox, y: pos[i].y * f + oy } : { x: C, y: C }]))
+}
